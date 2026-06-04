@@ -1,0 +1,99 @@
+'use server';
+import { prisma } from '@/lib/db';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { calculateAQL } from '@/lib/aql';
+
+export async function createIQCOrder(fd: FormData) {
+  const materialId = String(fd.get('materialId') || '');
+  const supplierId = String(fd.get('supplierId') || '');
+  const templateId = String(fd.get('templateId') || '') || null;
+  const quantity = Number(fd.get('quantity') || 0);
+  const aqlValue = Number(fd.get('aqlValue') || 1.0);
+  const inspectLevel = String(fd.get('inspectLevel') || 'II');
+  const purchaseNo = String(fd.get('purchaseNo') || '');
+  const batchNo = String(fd.get('batchNo') || '');
+  const aql = calculateAQL(quantity, aqlValue, inspectLevel);
+  const orderNo = 'IQC' + Date.now().toString(36).toUpperCase();
+  const order = await prisma.iQCOrder.create({
+    data: {
+      orderNo, purchaseNo, batchNo, quantity,
+      sampleSize: aql?.sampleSize || 0,
+      aqlValue,
+      inspectLevel,
+      acceptNum: aql?.acceptNum || 0,
+      rejectNum: aql?.rejectNum || 0,
+      materialId, supplierId, templateId,
+    }
+  });
+  if (templateId) {
+    const items = await prisma.inspectionItem.findMany({ where: { templateId }, orderBy: { sortOrder: 'asc' } });
+    for (const item of items) {
+      await prisma.inspectionResult.create({ data: { itemId: item.id, iqcId: order.id } });
+    }
+  }
+  revalidatePath('/iqc');
+  redirect('/iqc/' + order.id);
+}
+
+export async function startInspection(id: string) {
+  await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector: 'IQC检验员' } });
+  revalidatePath('/iqc/' + id);
+}
+
+export async function saveResult(resultId: string, iqcId: string, fd: FormData) {
+  await prisma.inspectionResult.update({
+    where: { id: resultId },
+    data: {
+      measuredVal: String(fd.get('measuredVal') || ''),
+      isPass: fd.get('isPass') === 'pass',
+      remark: String(fd.get('remark') || ''),
+    }
+  });
+  revalidatePath('/iqc/' + iqcId);
+}
+
+export async function completeIQC(id: string) {
+  const order = await prisma.iQCOrder.findUnique({ where: { id }, include: { results: true } });
+  if (!order) return;
+  const defectCount = order.results.filter(function(r) { return !r.isPass; }).length;
+  const passed = defectCount <= order.acceptNum;
+  await prisma.iQCOrder.update({
+    where: { id },
+    data: {
+      status: passed ? 'passed' : 'failed',
+      conclusion: passed ? '允收' : '拒收',
+      defectCount,
+      inspectDate: new Date(),
+    }
+  });
+  revalidatePath('/iqc/' + id);
+  revalidatePath('/iqc');
+}
+
+export async function addDefect(iqcId: string, fd: FormData) {
+  await prisma.defectRecord.create({
+    data: {
+      iqcId,
+      defectType: String(fd.get('defectType') || ''),
+      description: String(fd.get('description') || ''),
+      quantity: Number(fd.get('quantity') || 1),
+    }
+  });
+  revalidatePath('/iqc/' + iqcId);
+}
+
+export async function updateDisposition(id: string, iqcId: string, fd: FormData) {
+  await prisma.defectRecord.update({
+    where: { id },
+    data: {
+      disposition: String(fd.get('disposition') || 'pending'),
+      dispositionStatus: 'approved',
+      approvedBy: String(fd.get('approvedBy') || '质量经理'),
+      approvedAt: new Date(),
+      remark: String(fd.get('remark') || ''),
+    }
+  });
+  revalidatePath('/iqc/' + iqcId);
+  revalidatePath('/defects');
+}

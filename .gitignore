@@ -1,0 +1,11 @@
+node_modules/
+.next/
+prisma/dev.db
+prisma/dev.db-shm
+prisma/dev.db-wal
+*.tsbuildinfo
+.env.local
+.DS_Store
+npm-debug.log*
+scripts/
+test_here.ts

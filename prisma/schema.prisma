@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Material {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  spec       String   @default("")
+  unit       String   @default("")
+  category   String   @default("")
+  inspectStd String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  templates  InspectionTemplate[]
+  iqcs       IQCOrder[]
+  oqcs       OQCOrder[]
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  contact   String   @default("")
+  phone     String   @default("")
+  email     String   @default("")
+  address   String   @default("")
+  rating    Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  iqcs      IQCOrder[]
+}
+
+model InspectionTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  category    String   @default("")
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  materialId  String?
+  material    Material? @relation(fields: [materialId], references: [id])
+  items       InspectionItem[]
+  iqcs        IQCOrder[]
+  oqcs        OQCOrder[]
+}
+
+model InspectionItem {
+  id         String   @id @default(cuid())
+  name       String
+  standard   String   @default("")
+  tolerance  String   @default("")
+  method     String   @default("")
+  isKey      Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  templateId String
+  template   InspectionTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  results    InspectionResult[]
+}
+
+model IQCOrder {
+  id           String    @id @default(cuid())
+  orderNo      String    @unique
+  purchaseNo   String    @default("")
+  batchNo      String    @default("")
+  quantity     Int       @default(0)
+  sampleSize   Int       @default(0)
+  aqlValue     Float     @default(0)
+  inspectLevel String    @default("II")
+  acceptNum    Int       @default(0)
+  rejectNum    Int       @default(0)
+  defectCount  Int       @default(0)
+  status       String    @default("pending")
+  conclusion   String    @default("")
+  remark       String    @default("")
+  inspector    String    @default("")
+  inspectDate  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  materialId   String
+  material     Material @relation(fields: [materialId], references: [id])
+  supplierId   String
+  supplier     Supplier @relation(fields: [supplierId], references: [id])
+  templateId   String?
+  template     InspectionTemplate? @relation(fields: [templateId], references: [id])
+  results      InspectionResult[]
+  defects      DefectRecord[]
+}
+
+model OQCOrder {
+  id           String    @id @default(cuid())
+  orderNo      String    @unique
+  salesNo      String    @default("")
+  workOrderNo  String    @default("")
+  productName  String    @default("")
+  productSpec  String    @default("")
+  quantity     Int       @default(0)
+  sampleSize   Int       @default(0)
+  aqlValue     Float     @default(0)
+  acceptNum    Int       @default(0)
+  rejectNum    Int       @default(0)
+  defectCount  Int       @default(0)
+  status       String    @default("pending")
+  conclusion   String    @default("")
+  remark       String    @default("")
+  inspector    String    @default("")
+  inspectDate  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  materialId   String
+  material     Material @relation(fields: [materialId], references: [id])
+  templateId   String?
+  template     InspectionTemplate? @relation(fields: [templateId], references: [id])
+  results      InspectionResult[]
+}
+
+model InspectionResult {
+  id          String  @id @default(cuid())
+  measuredVal String  @default("")
+  isPass      Boolean @default(true)
+  photo       String  @default("")
+  remark      String  @default("")
+  itemId      String
+  item        InspectionItem @relation(fields: [itemId], references: [id])
+  iqcId       String?
+  iqc         IQCOrder? @relation(fields: [iqcId], references: [id], onDelete: Cascade)
+  oqcId       String?
+  oqc         OQCOrder? @relation(fields: [oqcId], references: [id], onDelete: Cascade)
+}
+
+model DefectRecord {
+  capas      CAPA[]
+  id                String    @id @default(cuid())
+  defectType        String    @default("")
+  description       String    @default("")
+  quantity          Int       @default(0)
+  disposition       String    @default("pending")
+  dispositionStatus String    @default("pending")
+  approvedBy        String    @default("")
+  approvedAt        DateTime?
+  remark            String    @default("")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  iqcId             String
+  iqc               IQCOrder @relation(fields: [iqcId], references: [id], onDelete: Cascade)
+}
+
+model SamplingPlan {
+  id           String @id @default(cuid())
+  batchMin     Int
+  batchMax     Int
+  inspectLevel String
+  sampleSize   Int
+  acceptNum    Int
+  rejectNum    Int
+  codeLetter   String @default("")
+}
+model CAPA {
+  id                String     @id @default(cuid())
+  capaNo            String     @unique
+  title             String
+  type              String     @default("corrective")
+  source            String     @default("")
+  sourceRef         String     @default("")
+  description       String     @default("")
+  rootCause         String     @default("")
+  correctiveAction  String     @default("")
+  preventiveAction  String     @default("")
+  responsiblePerson String     @default("")
+  dueDate           DateTime?
+  status            String     @default("open")
+  priority          String     @default("medium")
+  effectiveness     String     @default("")
+  verifiedBy        String     @default("")
+  verifiedAt        DateTime?
+  closedAt          DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  defectId          String?
+  defect            DefectRecord? @relation(fields: [defectId], references: [id])
+}

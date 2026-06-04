@@ -1,0 +1,78 @@
+import { prisma } from '@/lib/db';
+import { updateCAPA, updateCAPAStatus } from '@/app/actions5';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+const stColor: Record<string, string> = { open: 'bg-red-100 text-red-800', investigating: 'bg-yellow-100 text-yellow-800', implementing: 'bg-blue-100 text-blue-800', verified: 'bg-green-100 text-green-800', closed: 'bg-gray-100 text-gray-800' };
+const stLabel: Record<string, string> = { open: '待处理', investigating: '调查中', implementing: '实施中', verified: '已验证', closed: '已关闭' };
+const typeLabel: Record<string, string> = { corrective: '纠正措施', preventive: '预防措施' };
+export default async function CAPADetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const capa = await prisma.cAPA.findUnique({ where: { id }, include: { defect: { include: { iqc: { include: { material: true, supplier: true } } } } } });
+  if (!capa) return notFound();
+  const nextStatus: Record<string, string> = { open: 'investigating', investigating: 'implementing', implementing: 'verified', verified: 'closed' };
+  const nextLabel: Record<string, string> = { open: '开始调查', investigating: '开始实施', implementing: '验证效果', verified: '关闭CAPA' };
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">CAPA - {capa.capaNo}</h1>
+        <div className="flex gap-2">
+          <Link href="/capa"><Button variant="outline">返回列表</Button></Link>
+          {nextStatus[capa.status] && (
+            <form action={updateCAPAStatus.bind(null, id)} className="flex gap-2">
+              <input type="hidden" name="status" value={nextStatus[capa.status]} />
+              {capa.status === 'implementing' && (<>
+                <Input name="verifiedBy" placeholder="验证人" className="h-9 w-28" defaultValue="质量经理" />
+                <Input name="effectiveness" placeholder="效果评估" className="h-9 w-36" />
+              </>)}
+              <Button type="submit">{nextLabel[capa.status]}</Button>
+            </form>
+          )}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-gray-500">类型</CardTitle></CardHeader><CardContent><div className="font-medium">{typeLabel[capa.type]}</div></CardContent></Card>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-gray-500">优先级</CardTitle></CardHeader><CardContent><div className="font-medium">{capa.priority === 'high' ? '高' : capa.priority === 'medium' ? '中' : '低'}</div></CardContent></Card>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-gray-500">状态</CardTitle></CardHeader><CardContent><Badge className={stColor[capa.status]}>{stLabel[capa.status]}</Badge></CardContent></Card>
+      </div>
+      {capa.defect && (
+        <Card><CardHeader><CardTitle>关联不合格品</CardTitle></CardHeader><CardContent>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <span>检验单: {capa.defect.iqc.orderNo}</span>
+            <span>物料: {capa.defect.iqc.material.name}</span>
+            <span>供应商: {capa.defect.iqc.supplier.name}</span>
+            <span>缺陷: {capa.defect.defectType} x{capa.defect.quantity}</span>
+          </div>
+        </CardContent></Card>
+      )}
+      <Card><CardHeader><CardTitle>详细信息</CardTitle></CardHeader><CardContent>
+        <form action={updateCAPA.bind(null, id)} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div><Label>标题</Label><Input name="title" defaultValue={capa.title} required /></div>
+            <div><Label>负责人</Label><Input name="responsiblePerson" defaultValue={capa.responsiblePerson} /></div>
+            <div><Label>来源</Label><Input name="source" defaultValue={capa.source} /></div>
+            <div><Label>截止日期</Label><Input name="dueDate" type="date" defaultValue={capa.dueDate ? capa.dueDate.toISOString().split('T')[0] : ''} /></div>
+          </div>
+          <div><Label>问题描述</Label><textarea name="description" className="w-full border rounded-md p-2 h-20" defaultValue={capa.description} /></div>
+          <div><Label>根本原因分析</Label><textarea name="rootCause" className="w-full border rounded-md p-2 h-20" defaultValue={capa.rootCause} /></div>
+          <div><Label>纠正措施</Label><textarea name="correctiveAction" className="w-full border rounded-md p-2 h-20" defaultValue={capa.correctiveAction} /></div>
+          <div><Label>预防措施</Label><textarea name="preventiveAction" className="w-full border rounded-md p-2 h-20" defaultValue={capa.preventiveAction} /></div>
+          <div className="flex gap-2"><Button type="submit">保存</Button></div>
+        </form>
+      </CardContent></Card>
+      {capa.effectiveness && (
+        <Card><CardHeader><CardTitle>效果验证</CardTitle></CardHeader><CardContent>
+          <div className="text-sm space-y-1">
+            <p>验证人: {capa.verifiedBy}</p>
+            <p>验证时间: {capa.verifiedAt?.toISOString().split('T')[0] || '-'}</p>
+            <p>效果评估: {capa.effectiveness}</p>
+          </div>
+        </CardContent></Card>
+      )}
+    </div>
+  );
+}

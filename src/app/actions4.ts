@@ -1,0 +1,86 @@
+'use server';
+import { prisma } from '@/lib/db';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { calculateAQL } from '@/lib/aql';
+
+export async function createOQCOrder(fd: FormData) {
+  const materialId = String(fd.get('materialId') || '');
+  const templateId = String(fd.get('templateId') || '') || null;
+  const quantity = Number(fd.get('quantity') || 0);
+  const aqlValue = Number(fd.get('aqlValue') || 1.0);
+  const salesNo = String(fd.get('salesNo') || '');
+  const workOrderNo = String(fd.get('workOrderNo') || '');
+  const productName = String(fd.get('productName') || '');
+  const productSpec = String(fd.get('productSpec') || '');
+  const aql = calculateAQL(quantity, aqlValue);
+  const orderNo = 'OQC' + Date.now().toString(36).toUpperCase();
+  const order = await prisma.oQCOrder.create({
+    data: {
+      orderNo, salesNo, workOrderNo, productName, productSpec, quantity,
+      sampleSize: aql?.sampleSize || 0,
+      aqlValue,
+      acceptNum: aql?.acceptNum || 0,
+      rejectNum: aql?.rejectNum || 0,
+      materialId, templateId,
+    }
+  });
+  if (templateId) {
+    const items = await prisma.inspectionItem.findMany({ where: { templateId }, orderBy: { sortOrder: 'asc' } });
+    for (const item of items) {
+      await prisma.inspectionResult.create({ data: { itemId: item.id, oqcId: order.id } });
+    }
+  }
+  revalidatePath('/oqc');
+  redirect('/oqc/' + order.id);
+}
+
+export async function startOQCInspection(id: string) {
+  await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector: 'OQC检验员' } });
+  revalidatePath('/oqc/' + id);
+}
+
+export async function saveOQCResult(resultId: string, oqcId: string, fd: FormData) {
+  await prisma.inspectionResult.update({
+    where: { id: resultId },
+    data: {
+      measuredVal: String(fd.get('measuredVal') || ''),
+      isPass: fd.get('isPass') === 'pass',
+      remark: String(fd.get('remark') || ''),
+    }
+  });
+  revalidatePath('/oqc/' + oqcId);
+}
+
+export async function completeOQC(id: string) {
+  const order = await prisma.oQCOrder.findUnique({ where: { id }, include: { results: true } });
+  if (!order) return;
+  const defectCount = order.results.filter(function(r) { return !r.isPass; }).length;
+  const passed = defectCount <= order.acceptNum;
+  await prisma.oQCOrder.update({
+    where: { id },
+    data: {
+      status: passed ? 'passed' : 'failed',
+      conclusion: passed ? '合格放行' : '不合格拦截',
+      defectCount,
+      inspectDate: new Date(),
+    }
+  });
+  revalidatePath('/oqc/' + id);
+  revalidatePath('/oqc');
+}
+
+export async function releaseOQC(id: string) {
+  await prisma.oQCOrder.update({ where: { id }, data: { status: 'released', conclusion: '已放行' } });
+  revalidatePath('/oqc/' + id);
+  revalidatePath('/oqc');
+}
+
+export async function blockOQC(id: string, fd: FormData) {
+  await prisma.oQCOrder.update({
+    where: { id },
+    data: { status: 'blocked', conclusion: '已拦截 - ' + String(fd.get('reason') || ''), remark: String(fd.get('reason') || '') }
+  });
+  revalidatePath('/oqc/' + id);
+  revalidatePath('/oqc');
+}
