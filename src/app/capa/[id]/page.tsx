@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db';
+﻿import { prisma } from '@/lib/db';
 import { updateCAPA, updateCAPAStatus } from '@/app/actions5';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,10 +12,25 @@ const stLabel: Record<string, string> = { open: '待处理', investigating: '调
 const typeLabel: Record<string, string> = { corrective: '纠正措施', preventive: '预防措施' };
 export default async function CAPADetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const capa = await prisma.cAPA.findUnique({ where: { id }, include: { defect: { include: { iqc: { include: { material: true, supplier: true } } } } } });
+  const capa = await prisma.cAPA.findUnique({
+    where: { id },
+    include: {
+      defect: {
+        include: {
+          iqc: { include: { material: true, supplier: true } },
+          oqc: { include: { material: true } },
+        }
+      }
+    }
+  });
   if (!capa) return notFound();
   const nextStatus: Record<string, string> = { open: 'investigating', investigating: 'implementing', implementing: 'verified', verified: 'closed' };
   const nextLabel: Record<string, string> = { open: '开始调查', investigating: '开始实施', implementing: '验证效果', verified: '关闭CAPA' };
+  const defect = capa.defect;
+  const isIQC = !!defect?.iqcId;
+  const orderNo = isIQC ? defect?.iqc?.orderNo : defect?.oqc?.orderNo;
+  const materialName = isIQC ? defect?.iqc?.material?.name : defect?.oqc?.material?.name;
+  const partnerName = isIQC ? defect?.iqc?.supplier?.name : '-';
   return (
     <div className="max-w-4xl space-y-6">
       <div className="flex justify-between items-center">
@@ -39,13 +54,14 @@ export default async function CAPADetailPage({ params }: { params: Promise<{ id:
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-gray-500">优先级</CardTitle></CardHeader><CardContent><div className="font-medium">{capa.priority === 'high' ? '高' : capa.priority === 'medium' ? '中' : '低'}</div></CardContent></Card>
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-gray-500">状态</CardTitle></CardHeader><CardContent><Badge className={stColor[capa.status]}>{stLabel[capa.status]}</Badge></CardContent></Card>
       </div>
-      {capa.defect && (
+      {defect && (
         <Card><CardHeader><CardTitle>关联不合格品</CardTitle></CardHeader><CardContent>
           <div className="grid grid-cols-2 gap-2 text-sm">
-            <span>检验单: {capa.defect.iqc.orderNo}</span>
-            <span>物料: {capa.defect.iqc.material.name}</span>
-            <span>供应商: {capa.defect.iqc.supplier.name}</span>
-            <span>缺陷: {capa.defect.defectType} x{capa.defect.quantity}</span>
+            <span>来源: {isIQC ? 'IQC来料检验' : 'OQC出货检验'}</span>
+            <span>检验单: {orderNo || '-'}</span>
+            <span>物料: {materialName || '-'}</span>
+            {!isIQC && <span>供应商: {partnerName}</span>}
+            <span>缺陷: {defect.defectType} x{defect.quantity}</span>
           </div>
         </CardContent></Card>
       )}

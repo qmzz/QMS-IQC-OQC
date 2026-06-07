@@ -1,14 +1,92 @@
 import { prisma } from '@/lib/db';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card,CardContent } from '@/components/ui/card';
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from '@/components/ui/table';
+import { Card, CardContent } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus,Eye } from 'lucide-react';
-const stColor:Record<string,string>={pending:'bg-gray-100',inspecting:'bg-blue-100 text-blue-800',passed:'bg-green-100 text-green-800',failed:'bg-red-100 text-red-800'};
-const stLabel:Record<string,string>={pending:'待检',inspecting:'检验中',passed:'合格',failed:'不合格'};
-export default async function IQCPage(){
-  const items=await prisma.iQCOrder.findMany({orderBy:{createdAt:'desc'},include:{material:true,supplier:true}});
-  return(<div className='space-y-4'><div className='flex justify-between items-center'><h1 className='text-2xl font-bold'>IQC来料检验</h1><Link href='/iqc/new'><Button><Plus className='w-4 h-4 mr-2'/>新建检验单</Button></Link></div>
-  <Card><CardContent className='p-0'><Table><TableHeader><TableRow><TableHead>单号</TableHead><TableHead>物料</TableHead><TableHead>供应商</TableHead><TableHead>数量</TableHead><TableHead>抽样</TableHead><TableHead>不合格</TableHead><TableHead>状态</TableHead><TableHead>操作</TableHead></TableRow></TableHeader>
-  <TableBody>{items.map(function(o){return(<TableRow key={o.id}><TableCell className='font-mono'>{o.orderNo}</TableCell><TableCell>{o.material.name}</TableCell><TableCell>{o.supplier.name}</TableCell><TableCell>{o.quantity}</TableCell><TableCell>{o.sampleSize}</TableCell><TableCell>{o.defectCount}</TableCell><TableCell><Badge className={stColor[o.status]}>{stLabel[o.status]}</Badge></TableCell><TableCell><Link href={'/iqc/'+o.id}><Button variant='ghost' size='sm'><Eye className='w-4 h-4'/></Button></Link></TableCell></TableRow>);})}</TableBody></Table></CardContent></Card></div>);}
+import { Plus, Eye } from 'lucide-react';
+import { Pagination } from '@/components/pagination';
+
+const stColor: Record<string, string> = { pending: 'bg-gray-100', inspecting: 'bg-blue-100 text-blue-800', passed: 'bg-green-100 text-green-800', failed: 'bg-red-100 text-red-800' };
+const stLabel: Record<string, string> = { pending: '待检', inspecting: '检验中', passed: '合格', failed: '不合格' };
+const PAGE_SIZE = 20;
+
+export default async function IQCPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
+  const { status, q, page: pageStr } = await searchParams;
+  const currentPage = Math.max(1, Number(pageStr) || 1);
+  const where: any = {};
+  if (status && status !== 'all') where.status = status;
+  if (q) {
+    where.OR = [
+      { orderNo: { contains: q } },
+      { material: { name: { contains: q } } },
+      { supplier: { name: { contains: q } } },
+    ];
+  }
+
+  const [items, totalCount, counts] = await Promise.all([
+    prisma.iQCOrder.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: { material: true, supplier: true },
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+    prisma.iQCOrder.count({ where }),
+    prisma.iQCOrder.groupBy({ by: ['status'], _count: true }),
+  ]);
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">IQC来料检验</h1>
+        <Link href="/iqc/new"><Button><Plus className="w-4 h-4 mr-2" />新建检验单</Button></Link>
+      </div>
+
+      <div className="flex gap-3 items-center flex-wrap">
+        <div className="flex gap-2 items-center">
+          {['all', 'pending', 'inspecting', 'passed', 'failed'].map(function(s) {
+            const label = s === 'all' ? '全部' : stLabel[s];
+            const count = counts.find(function(c) { return c.status === s; })?._count || 0;
+            const active = (status || 'all') === s;
+            return (
+              <Link key={s} href={s === 'all' ? '/iqc' : '/iqc?status=' + s}>
+                <Badge className={active ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600'}>{label} ({count})</Badge>
+              </Link>
+            );
+          })}
+        </div>
+        <form className="flex gap-2 ml-auto" action="/iqc">
+          <input name="q" defaultValue={q} placeholder="搜索单号/物料/供应商..." className="border rounded-md px-3 py-1.5 text-sm w-56" />
+          <Button type="submit" size="sm" variant="outline">搜索</Button>
+        </form>
+      </div>
+
+      <Card><CardContent className="p-0">
+        <Table><TableHeader><TableRow>
+          <TableHead>单号</TableHead><TableHead>物料</TableHead><TableHead>供应商</TableHead><TableHead>数量</TableHead><TableHead>抽样</TableHead><TableHead>不合格</TableHead><TableHead>检验员</TableHead><TableHead>状态</TableHead><TableHead>操作</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>{items.length === 0 ? (
+          <TableRow><TableCell colSpan={9} className="text-center text-gray-400 py-8">暂无检验单</TableCell></TableRow>
+        ) : items.map(function(o) {
+          return (
+            <TableRow key={o.id}>
+              <TableCell className="font-mono">{o.orderNo}</TableCell>
+              <TableCell>{o.material.name}</TableCell>
+              <TableCell>{o.supplier.name}</TableCell>
+              <TableCell>{o.quantity}</TableCell>
+              <TableCell>{o.sampleSize}</TableCell>
+              <TableCell>{o.defectCount}</TableCell>
+              <TableCell>{o.inspector || '-'}</TableCell>
+              <TableCell><Badge className={stColor[o.status]}>{stLabel[o.status]}</Badge></TableCell>
+              <TableCell><Link href={'/iqc/' + o.id}><Button variant="ghost" size="sm"><Eye className="w-4 h-4" /></Button></Link></TableCell>
+            </TableRow>
+          );
+        })}</TableBody></Table>
+      </CardContent></Card>
+
+      <Pagination currentPage={currentPage} totalPages={totalPages} basePath="/iqc" searchParams={status ? { status } : {}} />
+    </div>
+  );
+}

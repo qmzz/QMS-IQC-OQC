@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db';
+﻿import { prisma } from '@/lib/db';
 import { createCAPA } from '@/app/actions5';
 import { CAPA_TYPES, CAPA_PRIORITIES, CAPA_SOURCES } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Link from 'next/link';
 export default async function NewCAPAPage() {
-  const defects = await prisma.defectRecord.findMany({ orderBy: { createdAt: 'desc' }, include: { iqc: true } });
+  const defects = await prisma.defectRecord.findMany({
+    orderBy: { createdAt: 'desc' },
+    include: { iqc: true, oqc: true }
+  });
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">新建CAPA</h1>
@@ -34,7 +37,8 @@ export default async function NewCAPAPage() {
               <select name="defectId" className="w-full border rounded-md p-2">
                 <option value="">不关联</option>
                 {defects.filter(function(d) { return d.dispositionStatus !== 'approved'; }).map(function(d) {
-                  return (<option key={d.id} value={d.id}>{d.iqc.orderNo} - {d.defectType} x{d.quantity}</option>);
+                  const orderNo = d.iqc?.orderNo || d.oqc?.orderNo || '-';
+                  return (<option key={d.id} value={d.id}>{orderNo} - {d.defectType} x{d.quantity}</option>);
                 })}
               </select>
             </div>

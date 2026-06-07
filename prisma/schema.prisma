@@ -117,6 +117,7 @@ model OQCOrder {
   templateId   String?
   template     InspectionTemplate? @relation(fields: [templateId], references: [id])
   results      InspectionResult[]
+  defects      DefectRecord[]
 }
 
 model InspectionResult {
@@ -134,20 +135,22 @@ model InspectionResult {
 }
 
 model DefectRecord {
-  capas      CAPA[]
-  id                String    @id @default(cuid())
-  defectType        String    @default("")
-  description       String    @default("")
-  quantity          Int       @default(0)
-  disposition       String    @default("pending")
-  dispositionStatus String    @default("pending")
-  approvedBy        String    @default("")
-  approvedAt        DateTime?
-  remark            String    @default("")
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  iqcId             String
-  iqc               IQCOrder @relation(fields: [iqcId], references: [id], onDelete: Cascade)
+  capas              CAPA[]
+  id                 String    @id @default(cuid())
+  defectType         String    @default("")
+  description        String    @default("")
+  quantity           Int       @default(0)
+  disposition        String    @default("pending")
+  dispositionStatus  String    @default("pending")
+  approvedBy         String    @default("")
+  approvedAt         DateTime?
+  remark             String    @default("")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  iqcId              String?
+  iqc                IQCOrder? @relation(fields: [iqcId], references: [id], onDelete: Cascade)
+  oqcId              String?
+  oqc                OQCOrder? @relation(fields: [oqcId], references: [id], onDelete: Cascade)
 }
 
 model SamplingPlan {
@@ -160,6 +163,7 @@ model SamplingPlan {
   rejectNum    Int
   codeLetter   String @default("")
 }
+
 model CAPA {
   id                String     @id @default(cuid())
   capaNo            String     @unique
@@ -183,4 +187,15 @@ model CAPA {
   updatedAt         DateTime   @updatedAt
   defectId          String?
   defect            DefectRecord? @relation(fields: [defectId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String
+  entityName String   @default("")
+  operator   String   @default("system")
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
 }

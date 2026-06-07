@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { UNITS, MATERIAL_CATEGORIES, INSPECTION_STANDARDS } from '@/lib/constants';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+
 export default async function EditMaterialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const material = await prisma.material.findUnique({ where: { id } });
@@ -17,8 +18,8 @@ export default async function EditMaterialPage({ params }: { params: Promise<{ i
       <Card><CardHeader><CardTitle>物料信息</CardTitle></CardHeader><CardContent>
         <form action={updateMaterial.bind(null, id)} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <div><Label>物料编码</Label><Input name="code" defaultValue={material.code} required /></div>
-            <div><Label>物料名称</Label><Input name="name" defaultValue={material.name} required /></div>
+            <div><Label>物料编码 <span className="text-red-500">*</span></Label><Input name="code" defaultValue={material.code} required /></div>
+            <div><Label>物料名称 <span className="text-red-500">*</span></Label><Input name="name" defaultValue={material.name} required /></div>
             <div><Label>规格型号</Label><Input name="spec" defaultValue={material.spec} /></div>
             <div><Label>单位</Label>
               <select name="unit" className="w-full border rounded-md p-2" defaultValue={material.unit} required>

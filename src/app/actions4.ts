@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -35,8 +35,9 @@ export async function createOQCOrder(fd: FormData) {
   redirect('/oqc/' + order.id);
 }
 
-export async function startOQCInspection(id: string) {
-  await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector: 'OQC检验员' } });
+export async function startOQCInspection(id: string, fd: FormData) {
+  const inspector = String(fd.get('inspector') || 'OQC检验员');
+  await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
   revalidatePath('/oqc/' + id);
 }
 
@@ -83,4 +84,31 @@ export async function blockOQC(id: string, fd: FormData) {
   });
   revalidatePath('/oqc/' + id);
   revalidatePath('/oqc');
+}
+
+export async function addOQCDefect(oqcId: string, fd: FormData) {
+  await prisma.defectRecord.create({
+    data: {
+      oqcId,
+      defectType: String(fd.get('defectType') || ''),
+      description: String(fd.get('description') || ''),
+      quantity: Number(fd.get('quantity') || 1),
+    }
+  });
+  revalidatePath('/oqc/' + oqcId);
+}
+
+export async function updateOQCDisposition(defectId: string, oqcId: string, fd: FormData) {
+  await prisma.defectRecord.update({
+    where: { id: defectId },
+    data: {
+      disposition: String(fd.get('disposition') || 'pending'),
+      dispositionStatus: 'approved',
+      approvedBy: String(fd.get('approvedBy') || '质量经理'),
+      approvedAt: new Date(),
+      remark: String(fd.get('remark') || ''),
+    }
+  });
+  revalidatePath('/oqc/' + oqcId);
+  revalidatePath('/defects');
 }

@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -36,8 +36,9 @@ export async function createIQCOrder(fd: FormData) {
   redirect('/iqc/' + order.id);
 }
 
-export async function startInspection(id: string) {
-  await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector: 'IQC检验员' } });
+export async function startInspection(id: string, fd: FormData) {
+  const inspector = String(fd.get('inspector') || 'IQC检验员');
+  await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
   revalidatePath('/iqc/' + id);
 }
 
@@ -67,6 +68,7 @@ export async function completeIQC(id: string) {
       inspectDate: new Date(),
     }
   });
+  await updateSupplierRating(order.supplierId);
   revalidatePath('/iqc/' + id);
   revalidatePath('/iqc');
 }
@@ -96,4 +98,15 @@ export async function updateDisposition(id: string, iqcId: string, fd: FormData)
   });
   revalidatePath('/iqc/' + iqcId);
   revalidatePath('/defects');
+}
+
+async function updateSupplierRating(supplierId: string) {
+  const orders = await prisma.iQCOrder.findMany({
+    where: { supplierId, status: { in: ['passed', 'failed'] } }
+  });
+  if (orders.length === 0) return;
+  const passed = orders.filter(function(o) { return o.status === 'passed'; }).length;
+  const rating = Math.round(passed / orders.length * 100) / 10;
+  await prisma.supplier.update({ where: { id: supplierId }, data: { rating } });
+  revalidatePath('/suppliers');
 }

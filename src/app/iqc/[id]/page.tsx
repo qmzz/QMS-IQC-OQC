@@ -1,6 +1,6 @@
-import { prisma } from '@/lib/db';
+﻿import { prisma } from '@/lib/db';
 import { startInspection, saveResult, completeIQC, addDefect, updateDisposition } from '@/app/actions3';
-import { DEFECT_DISPOSITION_TYPES } from '@/lib/constants';
+import { DEFECT_DISPOSITION_TYPES, DEFECT_TYPES, INSPECTORS } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PrintButton } from '@/components/print-button';
+import { uploadInspectionPhoto } from '@/app/upload-actions';
+import { PhotoUpload } from '@/components/photo-upload';
 const stColor: Record<string, string> = { pending: 'bg-gray-100', inspecting: 'bg-blue-100 text-blue-800', passed: 'bg-green-100 text-green-800', failed: 'bg-red-100 text-red-800' };
 const stLabel: Record<string, string> = { pending: '待检', inspecting: '检验中', passed: '合格', failed: '不合格' };
 export default async function IQCDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +32,16 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
         <h1 className="text-2xl font-bold">IQC检验单 - {order.orderNo}</h1>
         <div className="flex gap-2">
           <Link href="/iqc"><Button variant="outline">返回列表</Button></Link>
-          {order.status === 'pending' && (<form action={startInspection.bind(null, id)}><Button>开始检验</Button></form>)}
+          <PrintButton />
+          {order.status === 'pending' && (
+            <form action={startInspection.bind(null, id)} className="flex gap-2 items-center">
+              <select name="inspector" className="border rounded-md px-2 h-9 text-sm" required>
+                <option value="">选择检验员</option>
+                {INSPECTORS.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+              </select>
+              <Button type="submit">开始检验</Button>
+            </form>
+          )}
           {order.status === 'inspecting' && (<form action={completeIQC.bind(null, id)}><Button className="bg-green-600 hover:bg-green-700">完成检验</Button></form>)}
         </div>
       </div>
@@ -44,12 +56,15 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
         <span>批次号: {order.batchNo || '-'}</span>
         <span>来料数量: {order.quantity}</span>
         <span>检验水平: {order.inspectLevel}</span>
+        <span>检验员: {order.inspector || '-'}</span>
+        <span>检验日期: {order.inspectDate ? order.inspectDate.toISOString().split('T')[0] : '-'}</span>
       </div>
       {order.results.length > 0 && (
         <Card><CardHeader><CardTitle>检验项结果</CardTitle></CardHeader><CardContent>
           <Table><TableHeader><TableRow>
             <TableHead>检验项</TableHead><TableHead>标准值</TableHead><TableHead>公差</TableHead><TableHead>实测值</TableHead><TableHead>判定</TableHead><TableHead>备注</TableHead>
             {order.status === 'inspecting' && <TableHead>操作</TableHead>}
+            <TableHead>照片</TableHead>
           </TableRow></TableHeader>
           <TableBody>{order.results.map(function(r) {
             return (
@@ -60,6 +75,7 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
                 <TableCell>{r.measuredVal || '-'}</TableCell>
                 <TableCell>{r.isPass ? <Badge className="bg-green-100 text-green-800">合格</Badge> : <Badge className="bg-red-100 text-red-800">不合格</Badge>}</TableCell>
                 <TableCell>{r.remark}</TableCell>
+                <TableCell><PhotoUpload resultId={r.id} orderId={id} action={uploadInspectionPhoto} currentPhoto={r.photo || undefined} /></TableCell>
                 {order.status === 'inspecting' && (
                   <TableCell>
                     <form action={saveResult.bind(null, r.id, id)} className="flex gap-1 items-center">
@@ -98,8 +114,13 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
         {order.status !== 'pending' && (
           <div className="border-t pt-4">
             <h3 className="text-sm font-medium mb-3">添加不合格品记录</h3>
-            <form action={addDefect.bind(null, id)} className="flex gap-2 items-end">
-              <div><Label className="text-xs">缺陷类型</Label><Input name="defectType" required className="h-8 w-32" placeholder="如 外观不良" /></div>
+            <form action={addDefect.bind(null, id)} className="flex gap-2 items-end flex-wrap">
+              <div><Label className="text-xs">缺陷类型</Label>
+                <select name="defectType" className="border rounded px-2 h-8 text-sm" required>
+                  <option value="">请选择</option>
+                  {DEFECT_TYPES.map(function(t) { return <option key={t} value={t}>{t}</option>; })}
+                </select>
+              </div>
               <div><Label className="text-xs">描述</Label><Input name="description" className="h-8 w-48" placeholder="如 表面划伤" /></div>
               <div><Label className="text-xs">数量</Label><Input name="quantity" type="number" defaultValue="1" className="h-8 w-20" min="1" /></div>
               <Button type="submit" size="sm" className="h-8">添加</Button>
@@ -111,7 +132,7 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
             <h3 className="text-sm font-medium mb-3">处置审批</h3>
             {order.defects.filter(function(d) { return d.disposition === 'pending'; }).map(function(d) {
               return (
-                <form key={d.id} action={updateDisposition.bind(null, d.id, id)} className="flex gap-2 items-end mb-2">
+                <form key={d.id} action={updateDisposition.bind(null, d.id, id)} className="flex gap-2 items-end mb-2 flex-wrap">
                   <span className="text-sm">{d.defectType} x{d.quantity}</span>
                   <div><Label className="text-xs">处置方式</Label>
                     <select name="disposition" className="border rounded px-2 h-8 text-sm">

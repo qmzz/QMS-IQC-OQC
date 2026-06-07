@@ -1,8 +1,8 @@
-'use client';
+﻿'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, Package, Truck, ClipboardList, FileCheck, Shield, TruckIcon, AlertTriangle, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Package, Truck, ClipboardList, FileCheck, Shield, TruckIcon, AlertTriangle, BarChart3, Settings, ScrollText } from 'lucide-react';
 const navItems = [
   { href: '/', label: '首页', icon: LayoutDashboard },
   { href: '/materials', label: '物料管理', icon: Package },
@@ -13,6 +13,8 @@ const navItems = [
   { href: '/defects', label: '不合格品处置', icon: Shield },
   { href: '/capa', label: 'CAPA纠正预防', icon: AlertTriangle },
   { href: '/reports', label: '报表统计', icon: BarChart3 },
+  { href: '/settings', label: '数据字典', icon: Settings },
+  { href: '/audit', label: '操作日志', icon: ScrollText },
 ];
 export function Sidebar() {
   const pn = usePathname();

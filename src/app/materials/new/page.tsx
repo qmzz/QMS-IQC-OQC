@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UNITS, MATERIAL_CATEGORIES, INSPECTION_STANDARDS } from '@/lib/constants';
 import Link from 'next/link';
+
 export default function NewMaterialPage() {
   return (
     <div className="max-w-2xl space-y-4">
@@ -12,8 +13,8 @@ export default function NewMaterialPage() {
       <Card><CardHeader><CardTitle>物料信息</CardTitle></CardHeader><CardContent>
         <form action={createMaterial} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <div><Label>物料编码</Label><Input name="code" required placeholder="如 BAT-NCM-001" /></div>
-            <div><Label>物料名称</Label><Input name="name" required /></div>
+            <div><Label>物料编码 <span className="text-red-500">*</span></Label><Input name="code" required placeholder="如 BAT-NCM-001" /></div>
+            <div><Label>物料名称 <span className="text-red-500">*</span></Label><Input name="name" required /></div>
             <div><Label>规格型号</Label><Input name="spec" placeholder="如 3.7V 50Ah" /></div>
             <div><Label>单位</Label>
               <select name="unit" className="w-full border rounded-md p-2" required>
