@@ -1,5 +1,6 @@
 'use server';
 
+import { logAudit } from '@/lib/audit';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -23,8 +24,16 @@ export async function createIncomingReceipt(fd: FormData) {
   const existing = await prisma.incomingReceipt.findUnique({ where: { receiptNo } });
   if (existing) fail('/receipts/new', '收料单号已存在');
 
-  await prisma.incomingReceipt.create({
+  const receipt = await prisma.incomingReceipt.create({
     data: { receiptNo, purchaseNo, batchNo, materialId, supplierId, quantity },
+  });
+
+  await logAudit({
+    action: 'create',
+    entityType: 'IncomingReceipt',
+    entityId: receipt.id,
+    entityName: receipt.receiptNo,
+    detail: `materialId=${materialId}; supplierId=${supplierId}; quantity=${quantity}`,
   });
 
   revalidatePath('/receipts');
@@ -48,8 +57,16 @@ export async function createFinishedGoodsBatch(fd: FormData) {
   const existing = await prisma.finishedGoodsBatch.findUnique({ where: { batchNo } });
   if (existing) fail('/finished-batches/new', '完工批次已存在');
 
-  await prisma.finishedGoodsBatch.create({
+  const batch = await prisma.finishedGoodsBatch.create({
     data: { batchNo, salesNo, workOrderNo, productName, productSpec, materialId, quantity },
+  });
+
+  await logAudit({
+    action: 'create',
+    entityType: 'FinishedGoodsBatch',
+    entityId: batch.id,
+    entityName: batch.batchNo,
+    detail: `product=${productName}; materialId=${materialId}; quantity=${quantity}`,
   });
 
   revalidatePath('/finished-batches');

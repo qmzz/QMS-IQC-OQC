@@ -1,9 +1,10 @@
-﻿'use server';
+'use server';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { calculateAQL } from '@/lib/aql';
 import { nextDocumentNo } from '@/lib/numbering';
+import { logAudit } from '@/lib/audit';
 
 export async function createIQCOrder(fd: FormData) {
   let materialId = String(fd.get('materialId') || '');
@@ -60,13 +61,21 @@ export async function createIQCOrder(fd: FormData) {
   if (receiptId) {
     await prisma.incomingReceipt.update({ where: { id: receiptId }, data: { status: 'inspected' } });
   }
+  await logAudit({
+    action: 'create',
+    entityType: 'IQCOrder',
+    entityId: order.id,
+    entityName: order.orderNo,
+    detail: `quantity=${quantity}; source=${receiptId || 'manual'}`,
+  });
   revalidatePath('/iqc');
   redirect('/iqc/' + order.id);
 }
 
 export async function startInspection(id: string, fd: FormData) {
   const inspector = String(fd.get('inspector') || 'IQC检验员');
-  await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
+  const order = await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
+  await logAudit({ action: 'start', entityType: 'IQCOrder', entityId: id, entityName: order.orderNo, operator: inspector, detail: '开始 IQC 检验' });
   revalidatePath('/iqc/' + id);
 }
 
@@ -97,12 +106,19 @@ export async function completeIQC(id: string) {
     }
   });
   await updateSupplierRating(order.supplierId);
+  await logAudit({
+    action: passed ? 'pass' : 'fail',
+    entityType: 'IQCOrder',
+    entityId: id,
+    entityName: order.orderNo,
+    detail: `defectCount=${defectCount}; Ac=${order.acceptNum}`,
+  });
   revalidatePath('/iqc/' + id);
   revalidatePath('/iqc');
 }
 
 export async function addDefect(iqcId: string, fd: FormData) {
-  await prisma.defectRecord.create({
+  const defect = await prisma.defectRecord.create({
     data: {
       iqcId,
       defectType: String(fd.get('defectType') || ''),
@@ -110,11 +126,12 @@ export async function addDefect(iqcId: string, fd: FormData) {
       quantity: Number(fd.get('quantity') || 1),
     }
   });
+  await logAudit({ action: 'create', entityType: 'DefectRecord', entityId: defect.id, entityName: defect.defectType, detail: `IQC=${iqcId}; quantity=${defect.quantity}` });
   revalidatePath('/iqc/' + iqcId);
 }
 
 export async function updateDisposition(id: string, iqcId: string, fd: FormData) {
-  await prisma.defectRecord.update({
+  const defect = await prisma.defectRecord.update({
     where: { id },
     data: {
       disposition: String(fd.get('disposition') || 'pending'),
@@ -124,6 +141,7 @@ export async function updateDisposition(id: string, iqcId: string, fd: FormData)
       remark: String(fd.get('remark') || ''),
     }
   });
+  await logAudit({ action: 'approve', entityType: 'DefectRecord', entityId: id, entityName: defect.defectType, detail: `IQC=${iqcId}; disposition=${defect.disposition}` });
   revalidatePath('/iqc/' + iqcId);
   revalidatePath('/defects');
 }

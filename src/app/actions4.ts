@@ -1,9 +1,10 @@
-﻿'use server';
+'use server';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { calculateAQL } from '@/lib/aql';
 import { nextDocumentNo } from '@/lib/numbering';
+import { logAudit } from '@/lib/audit';
 
 export async function createOQCOrder(fd: FormData) {
   let materialId = String(fd.get('materialId') || '');
@@ -62,13 +63,21 @@ export async function createOQCOrder(fd: FormData) {
   if (finishedBatchId) {
     await prisma.finishedGoodsBatch.update({ where: { id: finishedBatchId }, data: { status: 'inspected' } });
   }
+  await logAudit({
+    action: 'create',
+    entityType: 'OQCOrder',
+    entityId: order.id,
+    entityName: order.orderNo,
+    detail: `quantity=${quantity}; source=${finishedBatchId || 'manual'}`,
+  });
   revalidatePath('/oqc');
   redirect('/oqc/' + order.id);
 }
 
 export async function startOQCInspection(id: string, fd: FormData) {
   const inspector = String(fd.get('inspector') || 'OQC检验员');
-  await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
+  const order = await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
+  await logAudit({ action: 'start', entityType: 'OQCOrder', entityId: id, entityName: order.orderNo, operator: inspector, detail: '开始 OQC 检验' });
   revalidatePath('/oqc/' + id);
 }
 
@@ -98,27 +107,37 @@ export async function completeOQC(id: string) {
       inspectDate: new Date(),
     }
   });
-  revalidatePath('/oqc/' + id);
-  revalidatePath('/oqc');
-}
-
-export async function releaseOQC(id: string) {
-  await prisma.oQCOrder.update({ where: { id }, data: { status: 'released', conclusion: '已放行' } });
-  revalidatePath('/oqc/' + id);
-  revalidatePath('/oqc');
-}
-
-export async function blockOQC(id: string, fd: FormData) {
-  await prisma.oQCOrder.update({
-    where: { id },
-    data: { status: 'blocked', conclusion: '已拦截 - ' + String(fd.get('reason') || ''), remark: String(fd.get('reason') || '') }
+  await logAudit({
+    action: passed ? 'pass' : 'fail',
+    entityType: 'OQCOrder',
+    entityId: id,
+    entityName: order.orderNo,
+    detail: `defectCount=${defectCount}; Ac=${order.acceptNum}`,
   });
   revalidatePath('/oqc/' + id);
   revalidatePath('/oqc');
 }
 
+export async function releaseOQC(id: string) {
+  const order = await prisma.oQCOrder.update({ where: { id }, data: { status: 'released', conclusion: '已放行' } });
+  await logAudit({ action: 'release', entityType: 'OQCOrder', entityId: id, entityName: order.orderNo, detail: '出货放行' });
+  revalidatePath('/oqc/' + id);
+  revalidatePath('/oqc');
+}
+
+export async function blockOQC(id: string, fd: FormData) {
+  const reason = String(fd.get('reason') || '');
+  const order = await prisma.oQCOrder.update({
+    where: { id },
+    data: { status: 'blocked', conclusion: '已拦截 - ' + reason, remark: reason }
+  });
+  await logAudit({ action: 'block', entityType: 'OQCOrder', entityId: id, entityName: order.orderNo, detail: reason || '出货拦截' });
+  revalidatePath('/oqc/' + id);
+  revalidatePath('/oqc');
+}
+
 export async function addOQCDefect(oqcId: string, fd: FormData) {
-  await prisma.defectRecord.create({
+  const defect = await prisma.defectRecord.create({
     data: {
       oqcId,
       defectType: String(fd.get('defectType') || ''),
@@ -126,11 +145,12 @@ export async function addOQCDefect(oqcId: string, fd: FormData) {
       quantity: Number(fd.get('quantity') || 1),
     }
   });
+  await logAudit({ action: 'create', entityType: 'DefectRecord', entityId: defect.id, entityName: defect.defectType, detail: `OQC=${oqcId}; quantity=${defect.quantity}` });
   revalidatePath('/oqc/' + oqcId);
 }
 
 export async function updateOQCDisposition(defectId: string, oqcId: string, fd: FormData) {
-  await prisma.defectRecord.update({
+  const defect = await prisma.defectRecord.update({
     where: { id: defectId },
     data: {
       disposition: String(fd.get('disposition') || 'pending'),
@@ -140,6 +160,7 @@ export async function updateOQCDisposition(defectId: string, oqcId: string, fd: 
       remark: String(fd.get('remark') || ''),
     }
   });
+  await logAudit({ action: 'approve', entityType: 'DefectRecord', entityId: defectId, entityName: defect.defectType, detail: `OQC=${oqcId}; disposition=${defect.disposition}` });
   revalidatePath('/oqc/' + oqcId);
   revalidatePath('/defects');
 }
