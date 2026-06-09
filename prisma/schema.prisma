@@ -20,6 +20,7 @@ model Material {
   templates  InspectionTemplate[]
   iqcs       IQCOrder[]
   oqcs       OQCOrder[]
+  receipts   IncomingReceipt[]
 }
 
 model Supplier {
@@ -34,6 +35,24 @@ model Supplier {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   iqcs      IQCOrder[]
+  receipts  IncomingReceipt[]
+}
+
+model IncomingReceipt {
+  id         String   @id @default(cuid())
+  receiptNo  String   @unique
+  purchaseNo String   @default("")
+  batchNo    String   @default("")
+  quantity   Int      @default(0)
+  status     String   @default("pending")
+  receivedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id])
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  iqc        IQCOrder?
 }
 
 model InspectionTemplate {
@@ -88,6 +107,8 @@ model IQCOrder {
   supplier     Supplier @relation(fields: [supplierId], references: [id])
   templateId   String?
   template     InspectionTemplate? @relation(fields: [templateId], references: [id])
+  receiptId    String?   @unique
+  receipt      IncomingReceipt? @relation(fields: [receiptId], references: [id])
   results      InspectionResult[]
   defects      DefectRecord[]
 }

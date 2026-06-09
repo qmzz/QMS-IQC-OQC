@@ -1,7 +1,7 @@
 import { createIQCOrder } from '@/app/actions3';
 import { AqlPreview } from '@/components/aql-preview';
 import { FormErrorHandler } from '@/components/form-error-handler';
-import { InspectionTemplateSelect } from '@/components/inspection-template-select';
+import { IQCSourceFields } from '@/components/iqc-source-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,10 +11,15 @@ import { prisma } from '@/lib/db';
 import Link from 'next/link';
 
 export default async function NewIQCPage() {
-  const [materials, suppliers, templates, inspectionLevels, aqlValues] = await Promise.all([
+  const [materials, suppliers, templates, receipts, inspectionLevels, aqlValues] = await Promise.all([
     prisma.material.findMany({ orderBy: { name: 'asc' } }),
     prisma.supplier.findMany({ orderBy: { name: 'asc' } }),
     prisma.inspectionTemplate.findMany({ orderBy: { name: 'asc' }, include: { material: true } }),
+    prisma.incomingReceipt.findMany({
+      where: { status: 'pending' },
+      orderBy: { receivedAt: 'desc' },
+      include: { material: true, supplier: true },
+    }),
     getDictionaryOptions('inspection_level'),
     getDictionaryOptions('aql_value'),
   ]);
@@ -25,6 +30,19 @@ export default async function NewIQCPage() {
       name: template.name,
       materialId: template.materialId,
       materialName: template.material?.name || null,
+    };
+  });
+  const receiptOptions = receipts.map(function(receipt) {
+    return {
+      id: receipt.id,
+      receiptNo: receipt.receiptNo,
+      purchaseNo: receipt.purchaseNo,
+      batchNo: receipt.batchNo,
+      quantity: receipt.quantity,
+      materialId: receipt.materialId,
+      supplierId: receipt.supplierId,
+      materialName: receipt.material.name,
+      supplierName: receipt.supplier.name,
     };
   });
 
@@ -39,16 +57,7 @@ export default async function NewIQCPage() {
         <CardContent>
           <form action={createIQCOrder} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <InspectionTemplateSelect materials={materials} templates={templateOptions} />
-              <div>
-                <Label>供应商</Label>
-                <select name="supplierId" className="w-full rounded-md border p-2" required>
-                  <option value="">请选择供应商</option>
-                  {suppliers.map(function(supplier) {
-                    return <option key={supplier.id} value={supplier.id}>{supplier.name} ({supplier.code})</option>;
-                  })}
-                </select>
-              </div>
+              <IQCSourceFields materials={materials} suppliers={suppliers} templates={templateOptions} receipts={receiptOptions} />
               <div>
                 <Label>检验水平</Label>
                 <select name="inspectLevel" className="w-full rounded-md border p-2" defaultValue="II">

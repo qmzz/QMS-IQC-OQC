@@ -5,14 +5,26 @@ import { redirect } from 'next/navigation';
 import { calculateAQL } from '@/lib/aql';
 
 export async function createIQCOrder(fd: FormData) {
-  const materialId = String(fd.get('materialId') || '');
-  const supplierId = String(fd.get('supplierId') || '');
+  let materialId = String(fd.get('materialId') || '');
+  let supplierId = String(fd.get('supplierId') || '');
   const templateId = String(fd.get('templateId') || '') || null;
-  const quantity = Number(fd.get('quantity') || 0);
+  let quantity = Number(fd.get('quantity') || 0);
   const aqlValue = Number(fd.get('aqlValue') || 1.0);
   const inspectLevel = String(fd.get('inspectLevel') || 'II');
-  const purchaseNo = String(fd.get('purchaseNo') || '');
-  const batchNo = String(fd.get('batchNo') || '');
+  let purchaseNo = String(fd.get('purchaseNo') || '');
+  let batchNo = String(fd.get('batchNo') || '');
+  const receiptId = String(fd.get('receiptId') || '') || null;
+  if (receiptId) {
+    const receipt = await prisma.incomingReceipt.findUnique({ where: { id: receiptId } });
+    if (!receipt || receipt.status !== 'pending') {
+      redirect('/iqc/new?error=' + encodeURIComponent('来料记录不存在或已生成检验单'));
+    }
+    materialId = receipt.materialId;
+    supplierId = receipt.supplierId;
+    purchaseNo = receipt.purchaseNo;
+    batchNo = receipt.batchNo;
+    quantity = receipt.quantity;
+  }
   if (!materialId || !supplierId || quantity <= 0) {
     redirect('/iqc/new?error=' + encodeURIComponent('请选择物料、供应商，并填写有效来料数量'));
   }
@@ -35,7 +47,7 @@ export async function createIQCOrder(fd: FormData) {
       inspectLevel,
       acceptNum: aql?.acceptNum || 0,
       rejectNum: aql?.rejectNum || 0,
-      materialId, supplierId, templateId,
+      materialId, supplierId, templateId, receiptId,
     }
   });
   if (templateId) {
@@ -43,6 +55,9 @@ export async function createIQCOrder(fd: FormData) {
     for (const item of items) {
       await prisma.inspectionResult.create({ data: { itemId: item.id, iqcId: order.id } });
     }
+  }
+  if (receiptId) {
+    await prisma.incomingReceipt.update({ where: { id: receiptId }, data: { status: 'inspected' } });
   }
   revalidatePath('/iqc');
   redirect('/iqc/' + order.id);
