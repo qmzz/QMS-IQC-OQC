@@ -5,13 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { prisma } from '@/lib/db';
-import { INSPECTION_STANDARDS, MATERIAL_CATEGORIES, UNITS } from '@/lib/constants';
+import { getDictionaryOptions } from '@/lib/dictionaries';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 export default async function EditMaterialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const material = await prisma.material.findUnique({ where: { id } });
+  const [material, units, categories, standards] = await Promise.all([
+    prisma.material.findUnique({ where: { id } }),
+    getDictionaryOptions('unit'),
+    getDictionaryOptions('material_category'),
+    getDictionaryOptions('inspection_standard'),
+  ]);
   if (!material) return notFound();
 
   return (
@@ -41,8 +46,8 @@ export default async function EditMaterialPage({ params }: { params: Promise<{ i
                 <Label>单位</Label>
                 <select name="unit" className="w-full rounded-md border p-2" defaultValue={material.unit} required>
                   <option value="">请选择</option>
-                  {UNITS.map(function(unit) {
-                    return <option key={unit} value={unit}>{unit}</option>;
+                  {units.map(function(unit) {
+                    return <option key={unit.value} value={unit.value}>{unit.label}</option>;
                   })}
                 </select>
               </div>
@@ -50,8 +55,8 @@ export default async function EditMaterialPage({ params }: { params: Promise<{ i
                 <Label>分类</Label>
                 <select name="category" className="w-full rounded-md border p-2" defaultValue={material.category}>
                   <option value="">请选择</option>
-                  {MATERIAL_CATEGORIES.map(function(category) {
-                    return <option key={category} value={category}>{category}</option>;
+                  {categories.map(function(category) {
+                    return <option key={category.value} value={category.value}>{category.label}</option>;
                   })}
                 </select>
               </div>
@@ -59,8 +64,8 @@ export default async function EditMaterialPage({ params }: { params: Promise<{ i
                 <Label>检验标准</Label>
                 <select name="inspectStd" className="w-full rounded-md border p-2" defaultValue={material.inspectStd}>
                   <option value="">请选择</option>
-                  {INSPECTION_STANDARDS.map(function(standard) {
-                    return <option key={standard} value={standard}>{standard}</option>;
+                  {standards.map(function(standard) {
+                    return <option key={standard.value} value={standard.value}>{standard.label}</option>;
                   })}
                 </select>
               </div>

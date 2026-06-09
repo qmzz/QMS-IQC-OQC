@@ -200,3 +200,17 @@ model AuditLog {
   detail     String   @default("")
   createdAt  DateTime @default(now())
 }
+
+model DictionaryItem {
+  id        String   @id @default(cuid())
+  type      String
+  value     String
+  label     String
+  sortOrder Int      @default(0)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([type, value])
+  @@index([type, enabled, sortOrder])
+}
