@@ -1,14 +1,23 @@
 'use server';
+
+import { logAudit } from '@/lib/audit';
 import { prisma } from '@/lib/db';
+import { nextDocumentNo } from '@/lib/numbering';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 export async function createCAPA(fd: FormData) {
-  const capaNo = 'CAPA' + Date.now().toString(36).toUpperCase();
-  await prisma.cAPA.create({
+  const title = String(fd.get('title') || '').trim();
+  const defectId = String(fd.get('defectId') || '') || null;
+  if (!title) {
+    redirect('/capa/new?error=' + encodeURIComponent('请填写 CAPA 标题'));
+  }
+
+  const capaNo = await nextDocumentNo('CAPA', 'CAPA');
+  const capa = await prisma.cAPA.create({
     data: {
       capaNo,
-      title: String(fd.get('title') || ''),
+      title,
       type: String(fd.get('type') || 'corrective'),
       source: String(fd.get('source') || ''),
       sourceRef: String(fd.get('sourceRef') || ''),
@@ -16,15 +25,25 @@ export async function createCAPA(fd: FormData) {
       responsiblePerson: String(fd.get('responsiblePerson') || ''),
       dueDate: fd.get('dueDate') ? new Date(String(fd.get('dueDate'))) : null,
       priority: String(fd.get('priority') || 'medium'),
-      defectId: String(fd.get('defectId') || '') || null,
+      defectId,
     }
   });
+
+  await logAudit({
+    action: 'create',
+    entityType: 'CAPA',
+    entityId: capa.id,
+    entityName: capa.capaNo,
+    detail: `title=${title}; defect=${defectId || 'none'}`,
+  });
+
   revalidatePath('/capa');
+  revalidatePath('/defects');
   redirect('/capa');
 }
 
 export async function updateCAPA(id: string, fd: FormData) {
-  await prisma.cAPA.update({
+  const capa = await prisma.cAPA.update({
     where: { id },
     data: {
       title: String(fd.get('title') || ''),
@@ -39,6 +58,7 @@ export async function updateCAPA(id: string, fd: FormData) {
       priority: String(fd.get('priority') || 'medium'),
     }
   });
+  await logAudit({ action: 'update', entityType: 'CAPA', entityId: id, entityName: capa.capaNo, detail: '更新 CAPA 信息' });
   revalidatePath('/capa/' + id);
 }
 
@@ -53,12 +73,16 @@ export async function updateCAPAStatus(id: string, fd: FormData) {
   if (status === 'closed') {
     data.closedAt = new Date();
   }
-  await prisma.cAPA.update({ where: { id }, data });
+  const capa = await prisma.cAPA.update({ where: { id }, data });
+  await logAudit({ action: 'update', entityType: 'CAPA', entityId: id, entityName: capa.capaNo, detail: `status=${status}` });
   revalidatePath('/capa/' + id);
   revalidatePath('/capa');
 }
 
 export async function deleteCAPA(id: string) {
+  const capa = await prisma.cAPA.findUnique({ where: { id } });
   await prisma.cAPA.delete({ where: { id } });
+  await logAudit({ action: 'delete', entityType: 'CAPA', entityId: id, entityName: capa?.capaNo || id });
   revalidatePath('/capa');
+  revalidatePath('/defects');
 }
