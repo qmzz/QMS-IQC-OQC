@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil } from 'lucide-react';
+import { ConfirmDelete } from '@/components/confirm-delete';
 import { deleteTemplate } from '@/app/actions2';
 import { Pagination } from '@/components/pagination';
 
@@ -62,7 +63,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
               <TableCell>{t.items.length}</TableCell>
               <TableCell>
                 <Link href={'/templates/' + t.id + '/edit'} className="mr-2"><Button variant="ghost" size="sm"><Pencil className="w-4 h-4" /></Button></Link>
-                <form action={deleteTemplate.bind(null, t.id)} className="inline"><Button variant="ghost" size="sm" type="submit"><Trash2 className="w-4 h-4 text-red-500" /></Button></form>
+                <form action={deleteTemplate.bind(null, t.id)} className="inline"><ConfirmDelete itemName={t.name} /></form>
               </TableCell>
             </TableRow>
           );

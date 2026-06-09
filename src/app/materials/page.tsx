@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil } from 'lucide-react';
+import { ConfirmDelete } from '@/components/confirm-delete';
 import { deleteMaterial } from '@/app/actions';
 import { Pagination } from '@/components/pagination';
 
@@ -71,7 +72,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
               <TableCell className="text-xs">{m.inspectStd || '-'}</TableCell>
               <TableCell>
                 <Link href={'/materials/' + m.id + '/edit'} className="mr-1"><Button variant="ghost" size="sm"><Pencil className="w-4 h-4" /></Button></Link>
-                <form action={deleteMaterial.bind(null, m.id)} className="inline"><Button variant="ghost" size="sm" type="submit"><Trash2 className="w-4 h-4 text-red-500" /></Button></form>
+                <form action={deleteMaterial.bind(null, m.id)} className="inline"><ConfirmDelete itemName={m.name} /></form>
               </TableCell>
             </TableRow>
           );

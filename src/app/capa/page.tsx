@@ -4,7 +4,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { deleteCAPA } from '@/app/actions5';
 import { prisma } from '@/lib/db';
-import { Eye, Plus, Trash2 } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
+import { ConfirmDelete } from '@/components/confirm-delete';
 import Link from 'next/link';
 import { Pagination } from '@/components/pagination';
 
@@ -100,7 +101,7 @@ export default async function CAPAPage({ searchParams }: { searchParams: Promise
                     <TableCell><Badge className={stColor[capa.status]}>{stLabel[capa.status] || capa.status}</Badge></TableCell>
                     <TableCell>
                       <Link href={'/capa/' + capa.id} className="mr-2"><Button variant="ghost" size="sm"><Eye className="h-4 w-4" /></Button></Link>
-                      <form action={deleteCAPA.bind(null, capa.id)} className="inline"><Button variant="ghost" size="sm" type="submit"><Trash2 className="h-4 w-4 text-red-500" /></Button></form>
+                      <form action={deleteCAPA.bind(null, capa.id)} className="inline"><ConfirmDelete itemName={capa.title} /></form>
                     </TableCell>
                   </TableRow>
                 );
