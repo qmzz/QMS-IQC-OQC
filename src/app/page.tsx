@@ -1,9 +1,22 @@
-import { Badge } from '@/components/ui/badge';
+﻿import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardTrendChart } from '@/components/charts/dashboard-trend-chart';
 import { prisma } from '@/lib/db';
-import { AlertTriangle, BarChart3, Clock, FileCheck, Shield, TruckIcon } from 'lucide-react';
+import { AlertTriangle, BarChart3, Clock, FileCheck, History, Shield, TruckIcon } from 'lucide-react';
 import Link from 'next/link';
+
+const actionColor: Record<string, string> = {
+  create: 'bg-green-100 text-green-800',
+  start: 'bg-blue-100 text-blue-800',
+  pass: 'bg-green-100 text-green-800',
+  fail: 'bg-red-100 text-red-800',
+  approve: 'bg-purple-100 text-purple-800',
+  release: 'bg-emerald-100 text-emerald-800',
+  block: 'bg-orange-100 text-orange-800',
+};
+const actionLabel: Record<string, string> = {
+  create: '创建', start: '开始', pass: '合格', fail: '不合格', approve: '审批', release: '放行', block: '拦截',
+};
 
 export default async function Dashboard() {
   const today = new Date();
@@ -20,6 +33,7 @@ export default async function Dashboard() {
     pendingOQC, inspectingOQC,
     recentIQC, recentOQC,
     overdueCAPA,
+    recentLogs,
   ] = await Promise.all([
     prisma.iQCOrder.count({ where: { createdAt: { gte: today } } }),
     prisma.iQCOrder.count({ where: { createdAt: { gte: today }, status: 'passed' } }),
@@ -42,6 +56,7 @@ export default async function Dashboard() {
       orderBy: { createdAt: 'asc' },
     }),
     prisma.cAPA.count({ where: { dueDate: { lt: new Date() }, status: { in: ['open', 'investigating', 'implementing'] } } }),
+    prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8 }),
   ]);
 
   const iqcRate = todayIQC > 0 ? Math.round(todayIQCPass / todayIQC * 100) : 0;
@@ -194,17 +209,49 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">快速操作</CardTitle></CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Link href="/iqc/new" className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-700">新建 IQC 检验单</Link>
-          <Link href="/oqc/new" className="rounded-md bg-teal-600 px-4 py-2 text-sm text-white transition-colors hover:bg-teal-700">新建 OQC 检验单</Link>
-          <Link href="/receipts" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">来料收料</Link>
-          <Link href="/finished-batches" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">完工待出货</Link>
-          <Link href="/materials/new" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">新增物料</Link>
-          <Link href="/suppliers/new" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">新增供应商</Link>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-base">快速操作</CardTitle></CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Link href="/iqc/new" className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white transition-colors hover:bg-blue-700">新建 IQC 检验单</Link>
+            <Link href="/oqc/new" className="rounded-md bg-teal-600 px-4 py-2 text-sm text-white transition-colors hover:bg-teal-700">新建 OQC 检验单</Link>
+            <Link href="/receipts" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">来料收料</Link>
+            <Link href="/finished-batches" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">完工待出货</Link>
+            <Link href="/materials/new" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">新增物料</Link>
+            <Link href="/suppliers/new" className="rounded-md bg-gray-100 px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200">新增供应商</Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <History className="h-4 w-4" />近期操作
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {recentLogs.length === 0 ? (
+              <p className="py-8 text-center text-sm text-gray-400">暂无操作记录</p>
+            ) : (
+              <div className="space-y-3">
+                {recentLogs.map(function(log) {
+                  return (
+                    <div key={log.id} className="flex items-start gap-3">
+                      <Badge className={actionColor[log.action] || 'bg-gray-100'}>{actionLabel[log.action] || log.action}</Badge>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate">{log.entityName || log.entityType}</div>
+                        <div className="text-xs text-gray-400">{log.entityType} &middot; {log.createdAt.toISOString().replace('T', ' ').substring(0, 16)}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {recentLogs.length > 0 && (
+              <Link href="/audit" className="mt-3 block text-center text-xs text-blue-600 hover:underline">查看全部日志</Link>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
