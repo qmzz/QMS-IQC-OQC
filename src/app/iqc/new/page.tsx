@@ -6,15 +6,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { getDictionaryOptions } from '@/lib/dictionaries';
 import { prisma } from '@/lib/db';
-import { AQL_VALUES, INSPECTION_LEVELS } from '@/lib/constants';
 import Link from 'next/link';
 
 export default async function NewIQCPage() {
-  const [materials, suppliers, templates] = await Promise.all([
+  const [materials, suppliers, templates, inspectionLevels, aqlValues] = await Promise.all([
     prisma.material.findMany({ orderBy: { name: 'asc' } }),
     prisma.supplier.findMany({ orderBy: { name: 'asc' } }),
     prisma.inspectionTemplate.findMany({ orderBy: { name: 'asc' }, include: { material: true } }),
+    getDictionaryOptions('inspection_level'),
+    getDictionaryOptions('aql_value'),
   ]);
 
   const templateOptions = templates.map(function(template) {
@@ -50,8 +52,8 @@ export default async function NewIQCPage() {
               <div>
                 <Label>检验水平</Label>
                 <select name="inspectLevel" className="w-full rounded-md border p-2" defaultValue="II">
-                  {INSPECTION_LEVELS.map(function(level) {
-                    return <option key={level} value={level}>{level === 'II' ? 'II（默认）' : level}</option>;
+                  {inspectionLevels.map(function(level) {
+                    return <option key={level.value} value={level.value}>{level.value === 'II' ? level.label + '（默认）' : level.label}</option>;
                   })}
                 </select>
               </div>
@@ -70,8 +72,8 @@ export default async function NewIQCPage() {
               <div>
                 <Label>AQL 值</Label>
                 <select name="aqlValue" className="w-full rounded-md border p-2" defaultValue="1.0">
-                  {AQL_VALUES.map(function(value) {
-                    return <option key={value} value={value}>AQL = {value}</option>;
+                  {aqlValues.map(function(value) {
+                    return <option key={value.value} value={value.value}>AQL = {value.label}</option>;
                   })}
                 </select>
               </div>

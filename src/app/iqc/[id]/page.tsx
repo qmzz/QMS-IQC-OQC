@@ -1,6 +1,7 @@
 ﻿import { prisma } from '@/lib/db';
 import { startInspection, saveResult, completeIQC, addDefect, updateDisposition } from '@/app/actions3';
-import { DEFECT_DISPOSITION_TYPES, DEFECT_TYPES, INSPECTORS } from '@/lib/constants';
+import { DEFECT_DISPOSITION_TYPES } from '@/lib/constants';
+import { getDictionaryOptions } from '@/lib/dictionaries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -26,6 +27,10 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
     }
   });
   if (!order) return notFound();
+  const [inspectors, defectTypes] = await Promise.all([
+    getDictionaryOptions('inspector'),
+    getDictionaryOptions('defect_type'),
+  ]);
   return (
     <div className="max-w-5xl space-y-6">
       <div className="flex justify-between items-center">
@@ -37,7 +42,7 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
             <form action={startInspection.bind(null, id)} className="flex gap-2 items-center">
               <select name="inspector" className="border rounded-md px-2 h-9 text-sm" required>
                 <option value="">选择检验员</option>
-                {INSPECTORS.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+                {inspectors.map(function(n) { return <option key={n.value} value={n.value}>{n.label}</option>; })}
               </select>
               <Button type="submit">开始检验</Button>
             </form>
@@ -117,7 +122,7 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
               <div><Label className="text-xs">缺陷类型</Label>
                 <select name="defectType" className="border rounded px-2 h-8 text-sm" required>
                   <option value="">请选择</option>
-                  {DEFECT_TYPES.map(function(t) { return <option key={t} value={t}>{t}</option>; })}
+                  {defectTypes.map(function(t) { return <option key={t.value} value={t.value}>{t.label}</option>; })}
                 </select>
               </div>
               <div><Label className="text-xs">描述</Label><Input name="description" className="h-8 w-48" placeholder="如 表面划伤" /></div>
