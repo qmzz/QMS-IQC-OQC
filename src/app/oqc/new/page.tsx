@@ -1,19 +1,23 @@
 import { createOQCOrder } from '@/app/actions4';
 import { AqlPreview } from '@/components/aql-preview';
 import { FormErrorHandler } from '@/components/form-error-handler';
-import { InspectionTemplateSelect } from '@/components/inspection-template-select';
+import { OQCSourceFields } from '@/components/oqc-source-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getDictionaryOptions } from '@/lib/dictionaries';
 import { prisma } from '@/lib/db';
 import Link from 'next/link';
 
 export default async function NewOQCPage() {
-  const [materials, templates, inspectionLevels, aqlValues] = await Promise.all([
+  const [materials, templates, batches, inspectionLevels, aqlValues] = await Promise.all([
     prisma.material.findMany({ orderBy: { name: 'asc' } }),
     prisma.inspectionTemplate.findMany({ orderBy: { name: 'asc' }, include: { material: true } }),
+    prisma.finishedGoodsBatch.findMany({
+      where: { status: 'pending' },
+      orderBy: { completedAt: 'desc' },
+      include: { material: true },
+    }),
     getDictionaryOptions('inspection_level'),
     getDictionaryOptions('aql_value'),
   ]);
@@ -24,6 +28,20 @@ export default async function NewOQCPage() {
       name: template.name,
       materialId: template.materialId,
       materialName: template.material?.name || null,
+    };
+  });
+
+  const batchOptions = batches.map(function(batch) {
+    return {
+      id: batch.id,
+      batchNo: batch.batchNo,
+      salesNo: batch.salesNo,
+      workOrderNo: batch.workOrderNo,
+      productName: batch.productName,
+      productSpec: batch.productSpec,
+      quantity: batch.quantity,
+      materialId: batch.materialId,
+      materialName: batch.material.name,
     };
   });
 
@@ -38,27 +56,7 @@ export default async function NewOQCPage() {
         <CardContent>
           <form action={createOQCOrder} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <InspectionTemplateSelect materials={materials} templates={templateOptions} />
-              <div>
-                <Label>产品名称</Label>
-                <Input name="productName" required placeholder="如 48V 100Ah 电池模组" />
-              </div>
-              <div>
-                <Label>产品规格</Label>
-                <Input name="productSpec" placeholder="如 48V 100Ah LiFePO4" />
-              </div>
-              <div>
-                <Label>销售单号</Label>
-                <Input name="salesNo" placeholder="如 SO-2026-001" />
-              </div>
-              <div>
-                <Label>工单号</Label>
-                <Input name="workOrderNo" placeholder="如 WO-2026-001" />
-              </div>
-              <div>
-                <Label>出货数量</Label>
-                <Input name="quantity" type="number" required min="1" placeholder="请输入批量" />
-              </div>
+              <OQCSourceFields materials={materials} templates={templateOptions} batches={batchOptions} />
               <div>
                 <Label>检验水平</Label>
                 <select name="inspectLevel" className="w-full rounded-md border p-2" defaultValue="II">

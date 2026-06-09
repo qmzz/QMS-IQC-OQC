@@ -5,15 +5,28 @@ import { redirect } from 'next/navigation';
 import { calculateAQL } from '@/lib/aql';
 
 export async function createOQCOrder(fd: FormData) {
-  const materialId = String(fd.get('materialId') || '');
+  let materialId = String(fd.get('materialId') || '');
   const templateId = String(fd.get('templateId') || '') || null;
-  const quantity = Number(fd.get('quantity') || 0);
+  let quantity = Number(fd.get('quantity') || 0);
   const aqlValue = Number(fd.get('aqlValue') || 1.0);
   const inspectLevel = String(fd.get('inspectLevel') || 'II');
-  const salesNo = String(fd.get('salesNo') || '');
-  const workOrderNo = String(fd.get('workOrderNo') || '');
-  const productName = String(fd.get('productName') || '');
-  const productSpec = String(fd.get('productSpec') || '');
+  let salesNo = String(fd.get('salesNo') || '');
+  let workOrderNo = String(fd.get('workOrderNo') || '');
+  let productName = String(fd.get('productName') || '');
+  let productSpec = String(fd.get('productSpec') || '');
+  const finishedBatchId = String(fd.get('finishedBatchId') || '') || null;
+  if (finishedBatchId) {
+    const batch = await prisma.finishedGoodsBatch.findUnique({ where: { id: finishedBatchId } });
+    if (!batch || batch.status !== 'pending') {
+      redirect('/oqc/new?error=' + encodeURIComponent('完工批次不存在或已生成检验单'));
+    }
+    materialId = batch.materialId;
+    salesNo = batch.salesNo;
+    workOrderNo = batch.workOrderNo;
+    productName = batch.productName;
+    productSpec = batch.productSpec;
+    quantity = batch.quantity;
+  }
   if (!materialId || !productName || quantity <= 0) {
     redirect('/oqc/new?error=' + encodeURIComponent('请选择物料，并填写产品名称和有效出货数量'));
   }
@@ -36,7 +49,7 @@ export async function createOQCOrder(fd: FormData) {
       inspectLevel,
       acceptNum: aql?.acceptNum || 0,
       rejectNum: aql?.rejectNum || 0,
-      materialId, templateId,
+      materialId, templateId, finishedBatchId,
     }
   });
   if (templateId) {
@@ -44,6 +57,9 @@ export async function createOQCOrder(fd: FormData) {
     for (const item of items) {
       await prisma.inspectionResult.create({ data: { itemId: item.id, oqcId: order.id } });
     }
+  }
+  if (finishedBatchId) {
+    await prisma.finishedGoodsBatch.update({ where: { id: finishedBatchId }, data: { status: 'inspected' } });
   }
   revalidatePath('/oqc');
   redirect('/oqc/' + order.id);

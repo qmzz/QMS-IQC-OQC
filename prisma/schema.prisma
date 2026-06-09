@@ -21,6 +21,7 @@ model Material {
   iqcs       IQCOrder[]
   oqcs       OQCOrder[]
   receipts   IncomingReceipt[]
+  finishedBatches FinishedGoodsBatch[]
 }
 
 model Supplier {
@@ -138,8 +139,27 @@ model OQCOrder {
   material     Material @relation(fields: [materialId], references: [id])
   templateId   String?
   template     InspectionTemplate? @relation(fields: [templateId], references: [id])
+  finishedBatchId String? @unique
+  finishedBatch   FinishedGoodsBatch? @relation(fields: [finishedBatchId], references: [id])
   results      InspectionResult[]
   defects      DefectRecord[]
+}
+
+model FinishedGoodsBatch {
+  id          String   @id @default(cuid())
+  batchNo     String   @unique
+  salesNo     String   @default("")
+  workOrderNo String   @default("")
+  productName String   @default("")
+  productSpec String   @default("")
+  quantity    Int      @default(0)
+  status      String   @default("pending")
+  completedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  materialId  String
+  material    Material @relation(fields: [materialId], references: [id])
+  oqc         OQCOrder?
 }
 
 model InspectionResult {
