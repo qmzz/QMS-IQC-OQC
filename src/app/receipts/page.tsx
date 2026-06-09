@@ -1,10 +1,11 @@
-import { prisma } from '@/lib/db';
+﻿import { prisma } from '@/lib/db';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Eye, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { Pagination } from '@/components/pagination';
 
 const statusColor: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-800',
@@ -16,15 +17,39 @@ const statusLabel: Record<string, string> = {
   inspected: '已生成IQC',
 };
 
-export default async function ReceiptsPage() {
-  const receipts = await prisma.incomingReceipt.findMany({
-    orderBy: [{ status: 'asc' }, { receivedAt: 'desc' }],
-    include: {
-      material: true,
-      supplier: true,
-      iqc: { select: { id: true, orderNo: true } },
-    },
-  });
+const PAGE_SIZE = 20;
+
+export default async function ReceiptsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
+  const { status, q, page: pageStr } = await searchParams;
+  const currentPage = Math.max(1, Number(pageStr) || 1);
+  const where: any = {};
+  if (status && status !== 'all') where.status = status;
+  if (q) {
+    where.OR = [
+      { receiptNo: { contains: q } },
+      { purchaseNo: { contains: q } },
+      { batchNo: { contains: q } },
+      { material: { name: { contains: q } } },
+      { supplier: { name: { contains: q } } },
+    ];
+  }
+
+  const [receipts, totalCount, counts] = await Promise.all([
+    prisma.incomingReceipt.findMany({
+      where,
+      orderBy: [{ status: 'asc' }, { receivedAt: 'desc' }],
+      include: {
+        material: true,
+        supplier: true,
+        iqc: { select: { id: true, orderNo: true } },
+      },
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+    prisma.incomingReceipt.count({ where }),
+    prisma.incomingReceipt.groupBy({ by: ['status'], _count: true }),
+  ]);
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   return (
     <div className="space-y-4">
@@ -37,6 +62,25 @@ export default async function ReceiptsPage() {
           <Link href="/receipts/new"><Button variant="outline"><Plus className="mr-2 h-4 w-4" />新增收料</Button></Link>
           <Link href="/iqc/new"><Button><Plus className="mr-2 h-4 w-4" />创建 IQC</Button></Link>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          {['all', 'pending', 'inspected'].map(function(s) {
+            const label = s === 'all' ? '全部' : statusLabel[s];
+            const count = counts.find(function(c) { return c.status === s; })?._count || 0;
+            const active = (status || 'all') === s;
+            return (
+              <Link key={s} href={s === 'all' ? '/receipts' : '/receipts?status=' + s}>
+                <Badge className={active ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600'}>{label} ({count})</Badge>
+              </Link>
+            );
+          })}
+        </div>
+        <form className="ml-auto flex gap-2" action="/receipts">
+          <input name="q" defaultValue={q} placeholder="搜索单号/物料/供应商" className="w-64 rounded-md border px-3 py-1.5 text-sm" />
+          <Button type="submit" size="sm" variant="outline">搜索</Button>
+        </form>
       </div>
 
       <Card>
@@ -81,6 +125,8 @@ export default async function ReceiptsPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Pagination currentPage={currentPage} totalPages={totalPages} basePath="/receipts" searchParams={status ? { status } : {}} />
     </div>
   );
 }
