@@ -22,3 +22,5 @@ start-dev.bat
 start-server.bat
 electron/
 src/components/employee-desk-tool.tsx
+
+next-env.d.ts
