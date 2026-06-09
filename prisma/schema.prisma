@@ -255,3 +255,11 @@ model DictionaryItem {
   @@unique([type, value])
   @@index([type, enabled, sortOrder])
 }
+
+model DocumentSequence {
+  id          String   @id @default(cuid())
+  type        String   @unique
+  currentDate String
+  currentSeq  Int      @default(0)
+  updatedAt   DateTime @updatedAt
+}

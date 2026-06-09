@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { calculateAQL } from '@/lib/aql';
+import { nextDocumentNo } from '@/lib/numbering';
 
 export async function createIQCOrder(fd: FormData) {
   let materialId = String(fd.get('materialId') || '');
@@ -38,7 +39,7 @@ export async function createIQCOrder(fd: FormData) {
     }
   }
   const aql = calculateAQL(quantity, aqlValue, inspectLevel);
-  const orderNo = 'IQC' + Date.now().toString(36).toUpperCase();
+  const orderNo = await nextDocumentNo('IQCOrder', 'IQC');
   const order = await prisma.iQCOrder.create({
     data: {
       orderNo, purchaseNo, batchNo, quantity,
