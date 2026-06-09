@@ -10,7 +10,7 @@ export function ParetoChart({ data }: { data: ParetoData[] }) {
         <YAxis yAxisId="left" />
         <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tickFormatter={function(v) { return v + '%'; }} />
         <Tooltip />
-        <Bar yAxisId="left" dataKey="count" name="不良次数" fill="#ef4444" radius={[4, 4, 0, 0]} />
+        <Bar yAxisId="left" dataKey="count" name="不良数量" fill="#ef4444" radius={[4, 4, 0, 0]} />
         <Line yAxisId="right" dataKey="cumulative" name="累计占比" stroke="#3b82f6" strokeWidth={2} dot={{ fill: '#3b82f6' }} />
       </ComposedChart>
     </ResponsiveContainer>

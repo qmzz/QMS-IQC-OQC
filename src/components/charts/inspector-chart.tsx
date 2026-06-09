@@ -10,8 +10,8 @@ export function InspectorChart({ data }: { data: InspectorData[] }) {
         <YAxis />
         <Tooltip />
         <Legend />
-        <Bar dataKey="iqc" name="IQC检验" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="oqc" name="OQC检验" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="iqc" name="IQC 检验" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="oqc" name="OQC 检验" fill="#06b6d4" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
