@@ -7,6 +7,8 @@ const navItems = [
   { href: '/', label: '首页', icon: LayoutDashboard },
   { href: '/materials', label: '物料管理', icon: Package },
   { href: '/suppliers', label: '供应商管理', icon: Truck },
+  { href: '/receipts', label: '来料收料', icon: Package },
+  { href: '/finished-batches', label: '完工待出货', icon: TruckIcon },
   { href: '/templates', label: '检验模板', icon: ClipboardList },
   { href: '/iqc', label: 'IQC来料检验', icon: FileCheck },
   { href: '/oqc', label: 'OQC出货检验', icon: TruckIcon },

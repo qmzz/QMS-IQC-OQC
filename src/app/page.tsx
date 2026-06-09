@@ -15,6 +15,7 @@ export default async function Dashboard() {
     todayIQC, todayIQCPass,
     todayOQC, todayOQCPass,
     pendingDefects, pendingCAPA,
+    pendingReceipts, pendingFinishedBatches,
     pendingIQC, inspectingIQC,
     pendingOQC, inspectingOQC,
     recentIQC, recentOQC,
@@ -26,6 +27,8 @@ export default async function Dashboard() {
     prisma.oQCOrder.count({ where: { createdAt: { gte: today }, status: 'passed' } }),
     prisma.defectRecord.count({ where: { dispositionStatus: 'pending' } }),
     prisma.cAPA.count({ where: { status: { in: ['open', 'investigating'] } } }),
+    prisma.incomingReceipt.count({ where: { status: 'pending' } }),
+    prisma.finishedGoodsBatch.count({ where: { status: 'pending' } }),
     prisma.iQCOrder.count({ where: { status: 'pending' } }),
     prisma.iQCOrder.count({ where: { status: 'inspecting' } }),
     prisma.oQCOrder.count({ where: { status: 'pending' } }),
@@ -125,6 +128,24 @@ export default async function Dashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            {pendingReceipts > 0 && (
+              <Link href="/receipts" className="flex items-center justify-between p-3 rounded-lg bg-amber-50 hover:bg-amber-100 transition-colors">
+                <div>
+                  <div className="text-sm font-medium">来料待检</div>
+                  <div className="text-xs text-gray-500">仓库收料等待创建 IQC</div>
+                </div>
+                <Badge className="bg-amber-600 text-white">{pendingReceipts}</Badge>
+              </Link>
+            )}
+            {pendingFinishedBatches > 0 && (
+              <Link href="/finished-batches" className="flex items-center justify-between p-3 rounded-lg bg-cyan-50 hover:bg-cyan-100 transition-colors">
+                <div>
+                  <div className="text-sm font-medium">完工待出货检验</div>
+                  <div className="text-xs text-gray-500">成品批次等待创建 OQC</div>
+                </div>
+                <Badge className="bg-cyan-600 text-white">{pendingFinishedBatches}</Badge>
+              </Link>
+            )}
             {pendingIQC > 0 && (
               <Link href="/iqc?status=pending" className="flex items-center justify-between p-3 rounded-lg bg-blue-50 hover:bg-blue-100 transition-colors">
                 <div>
@@ -170,7 +191,7 @@ export default async function Dashboard() {
                 <Badge className="bg-orange-600 text-white">{overdueCAPA}</Badge>
               </Link>
             )}
-            {pendingIQC === 0 && inspectingIQC === 0 && pendingOQC === 0 && pendingDefects === 0 && overdueCAPA === 0 && (
+            {pendingReceipts === 0 && pendingFinishedBatches === 0 && pendingIQC === 0 && inspectingIQC === 0 && pendingOQC === 0 && pendingDefects === 0 && overdueCAPA === 0 && (
               <div className="text-center text-gray-400 py-8 text-sm">当前没有待办事项</div>
             )}
           </CardContent>
