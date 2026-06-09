@@ -62,9 +62,8 @@ export default async function IQCDetailPage({ params }: { params: Promise<{ id: 
       {order.results.length > 0 && (
         <Card><CardHeader><CardTitle>检验项结果</CardTitle></CardHeader><CardContent>
           <Table><TableHeader><TableRow>
-            <TableHead>检验项</TableHead><TableHead>标准值</TableHead><TableHead>公差</TableHead><TableHead>实测值</TableHead><TableHead>判定</TableHead><TableHead>备注</TableHead>
+            <TableHead>检验项</TableHead><TableHead>标准值</TableHead><TableHead>公差</TableHead><TableHead>实测值</TableHead><TableHead>判定</TableHead><TableHead>备注</TableHead><TableHead>照片</TableHead>
             {order.status === 'inspecting' && <TableHead>操作</TableHead>}
-            <TableHead>照片</TableHead>
           </TableRow></TableHeader>
           <TableBody>{order.results.map(function(r) {
             return (

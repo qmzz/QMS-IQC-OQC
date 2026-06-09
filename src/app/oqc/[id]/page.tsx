@@ -10,6 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PrintButton } from '@/components/print-button';
+import { uploadOQCInspectionPhoto } from '@/app/upload-actions';
+import { PhotoUpload } from '@/components/photo-upload';
 const stColor: Record<string, string> = { pending: 'bg-gray-100', inspecting: 'bg-blue-100 text-blue-800', passed: 'bg-green-100 text-green-800', failed: 'bg-red-100 text-red-800', released: 'bg-emerald-100 text-emerald-800', blocked: 'bg-orange-100 text-orange-800' };
 const stLabel: Record<string, string> = { pending: '待检', inspecting: '检验中', passed: '合格', failed: '不合格', released: '已放行', blocked: '已拦截' };
 export default async function OQCDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,7 +68,7 @@ export default async function OQCDetailPage({ params }: { params: Promise<{ id: 
       {order.results.length > 0 && (
         <Card><CardHeader><CardTitle>检验项结果</CardTitle></CardHeader><CardContent>
           <Table><TableHeader><TableRow>
-            <TableHead>检验项</TableHead><TableHead>标准值</TableHead><TableHead>公差</TableHead><TableHead>实测值</TableHead><TableHead>判定</TableHead><TableHead>备注</TableHead>
+            <TableHead>检验项</TableHead><TableHead>标准值</TableHead><TableHead>公差</TableHead><TableHead>实测值</TableHead><TableHead>判定</TableHead><TableHead>备注</TableHead><TableHead>照片</TableHead>
             {order.status === 'inspecting' && <TableHead>操作</TableHead>}
           </TableRow></TableHeader>
           <TableBody>{order.results.map(function(r) {
@@ -78,6 +80,7 @@ export default async function OQCDetailPage({ params }: { params: Promise<{ id: 
                 <TableCell>{r.measuredVal || '-'}</TableCell>
                 <TableCell>{r.isPass ? <Badge className="bg-green-100 text-green-800">合格</Badge> : <Badge className="bg-red-100 text-red-800">不合格</Badge>}</TableCell>
                 <TableCell>{r.remark}</TableCell>
+                <TableCell><PhotoUpload resultId={r.id} orderId={id} action={uploadOQCInspectionPhoto} currentPhoto={r.photo || undefined} /></TableCell>
                 {order.status === 'inspecting' && (
                   <TableCell>
                     <form action={saveOQCResult.bind(null, r.id, id)} className="flex gap-1 items-center">

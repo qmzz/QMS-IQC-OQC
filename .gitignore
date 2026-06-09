@@ -5,7 +5,11 @@ prisma/dev.db-shm
 prisma/dev.db-wal
 dev.db
 dev.log
+dev.err.log
+dev-webpack.log
+dev-webpack.err.log
 server.log
+.dev-server-url
 *.tsbuildinfo
 .env.local
 .DS_Store

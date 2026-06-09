@@ -6,15 +6,21 @@ First, run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+On Windows PowerShell, use this command if script execution policy blocks `npm.ps1`:
+
+```powershell
+npm.cmd run dev
+```
+
+The dev wrapper starts on `PORT` or `3000`, then automatically tries the next 10 ports when the preferred port is occupied. It uses webpack by default because Turbopack can hang during first-page compilation on this Windows workspace. Open the URL printed in the terminal, or check `.dev-server-url` for the latest address.
+
+To opt back into Turbopack:
+
+```powershell
+$env:NEXT_DEV_BUNDLER="turbopack"; npm.cmd run dev
+```
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
