@@ -29,7 +29,8 @@ export default async function OQCDetailPage({ params }: { params: Promise<{ id: 
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">OQC检验单 - {order.orderNo}</h1>
         <div className="flex gap-2">
-          <Link href="/oqc"><Button variant="outline">返回列表</Button></Link>`n          <PrintButton />
+          <Link href="/oqc"><Button variant="outline">返回列表</Button></Link>
+          <PrintButton />
           {order.status === 'pending' && (
             <form action={startOQCInspection.bind(null, id)} className="flex gap-2 items-center">
               <select name="inspector" className="border rounded-md px-2 h-9 text-sm" required>
@@ -59,6 +60,7 @@ export default async function OQCDetailPage({ params }: { params: Promise<{ id: 
         <span>销售单号: {order.salesNo || '-'}</span>
         <span>工单号: {order.workOrderNo || '-'}</span>
         <span>出货数量: {order.quantity}</span>
+        <span>检验水平: {order.inspectLevel}</span>
         <span>检验员: {order.inspector || '-'}</span>
       </div>
       {order.results.length > 0 && (

@@ -102,6 +102,7 @@ model OQCOrder {
   quantity     Int       @default(0)
   sampleSize   Int       @default(0)
   aqlValue     Float     @default(0)
+  inspectLevel String    @default("II")
   acceptNum    Int       @default(0)
   rejectNum    Int       @default(0)
   defectCount  Int       @default(0)

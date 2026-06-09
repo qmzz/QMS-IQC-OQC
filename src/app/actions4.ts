@@ -9,17 +9,19 @@ export async function createOQCOrder(fd: FormData) {
   const templateId = String(fd.get('templateId') || '') || null;
   const quantity = Number(fd.get('quantity') || 0);
   const aqlValue = Number(fd.get('aqlValue') || 1.0);
+  const inspectLevel = String(fd.get('inspectLevel') || 'II');
   const salesNo = String(fd.get('salesNo') || '');
   const workOrderNo = String(fd.get('workOrderNo') || '');
   const productName = String(fd.get('productName') || '');
   const productSpec = String(fd.get('productSpec') || '');
-  const aql = calculateAQL(quantity, aqlValue);
+  const aql = calculateAQL(quantity, aqlValue, inspectLevel);
   const orderNo = 'OQC' + Date.now().toString(36).toUpperCase();
   const order = await prisma.oQCOrder.create({
     data: {
       orderNo, salesNo, workOrderNo, productName, productSpec, quantity,
       sampleSize: aql?.sampleSize || 0,
       aqlValue,
+      inspectLevel,
       acceptNum: aql?.acceptNum || 0,
       rejectNum: aql?.rejectNum || 0,
       materialId, templateId,
