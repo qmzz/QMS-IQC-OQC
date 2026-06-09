@@ -33,7 +33,10 @@ export default async function ReceiptsPage() {
           <h1 className="text-2xl font-bold">来料收料</h1>
           <p className="mt-1 text-sm text-gray-500">仓库收料后进入待检区，可在 IQC 新建页选择生成检验单。</p>
         </div>
-        <Link href="/iqc/new"><Button><Plus className="mr-2 h-4 w-4" />创建 IQC</Button></Link>
+        <div className="flex gap-2">
+          <Link href="/receipts/new"><Button variant="outline"><Plus className="mr-2 h-4 w-4" />新增收料</Button></Link>
+          <Link href="/iqc/new"><Button><Plus className="mr-2 h-4 w-4" />创建 IQC</Button></Link>
+        </div>
       </div>
 
       <Card>

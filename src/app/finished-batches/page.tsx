@@ -32,7 +32,10 @@ export default async function FinishedBatchesPage() {
           <h1 className="text-2xl font-bold">完工待出货</h1>
           <p className="mt-1 text-sm text-gray-500">成品完工后进入待出货区，可在 OQC 新建页选择生成出货检验单。</p>
         </div>
-        <Link href="/oqc/new"><Button><Plus className="mr-2 h-4 w-4" />创建 OQC</Button></Link>
+        <div className="flex gap-2">
+          <Link href="/finished-batches/new"><Button variant="outline"><Plus className="mr-2 h-4 w-4" />新增完工批次</Button></Link>
+          <Link href="/oqc/new"><Button><Plus className="mr-2 h-4 w-4" />创建 OQC</Button></Link>
+        </div>
       </div>
 
       <Card>
