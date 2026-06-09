@@ -13,6 +13,18 @@ export async function createIQCOrder(fd: FormData) {
   const inspectLevel = String(fd.get('inspectLevel') || 'II');
   const purchaseNo = String(fd.get('purchaseNo') || '');
   const batchNo = String(fd.get('batchNo') || '');
+  if (!materialId || !supplierId || quantity <= 0) {
+    redirect('/iqc/new?error=' + encodeURIComponent('请选择物料、供应商，并填写有效来料数量'));
+  }
+  if (templateId) {
+    const template = await prisma.inspectionTemplate.findUnique({ where: { id: templateId }, select: { materialId: true } });
+    if (!template) {
+      redirect('/iqc/new?error=' + encodeURIComponent('检验模板不存在'));
+    }
+    if (template.materialId && template.materialId !== materialId) {
+      redirect('/iqc/new?error=' + encodeURIComponent('检验模板与所选物料不匹配'));
+    }
+  }
   const aql = calculateAQL(quantity, aqlValue, inspectLevel);
   const orderNo = 'IQC' + Date.now().toString(36).toUpperCase();
   const order = await prisma.iQCOrder.create({

@@ -14,6 +14,18 @@ export async function createOQCOrder(fd: FormData) {
   const workOrderNo = String(fd.get('workOrderNo') || '');
   const productName = String(fd.get('productName') || '');
   const productSpec = String(fd.get('productSpec') || '');
+  if (!materialId || !productName || quantity <= 0) {
+    redirect('/oqc/new?error=' + encodeURIComponent('请选择物料，并填写产品名称和有效出货数量'));
+  }
+  if (templateId) {
+    const template = await prisma.inspectionTemplate.findUnique({ where: { id: templateId }, select: { materialId: true } });
+    if (!template) {
+      redirect('/oqc/new?error=' + encodeURIComponent('检验模板不存在'));
+    }
+    if (template.materialId && template.materialId !== materialId) {
+      redirect('/oqc/new?error=' + encodeURIComponent('检验模板与所选物料不匹配'));
+    }
+  }
   const aql = calculateAQL(quantity, aqlValue, inspectLevel);
   const orderNo = 'OQC' + Date.now().toString(36).toUpperCase();
   const order = await prisma.oQCOrder.create({
