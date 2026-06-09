@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db';
+﻿import { prisma } from '@/lib/db';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -6,9 +6,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { deleteMaterial } from '@/app/actions';
+import { Pagination } from '@/components/pagination';
 
-export default async function MaterialsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string }> }) {
-  const { q, category } = await searchParams;
+const PAGE_SIZE = 20;
+
+export default async function MaterialsPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; page?: string }> }) {
+  const { q, category, page: pageStr } = await searchParams;
+  const currentPage = Math.max(1, Number(pageStr) || 1);
   const where: any = {};
   if (q) {
     where.OR = [
@@ -19,8 +23,12 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
   }
   if (category) where.category = category;
 
-  const items = await prisma.material.findMany({ where, orderBy: { createdAt: 'desc' } });
-  const categories = await prisma.material.groupBy({ by: ['category'], _count: true, where: { category: { not: '' } } });
+  const [items, totalCount, categories] = await Promise.all([
+    prisma.material.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (currentPage - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    prisma.material.count({ where }),
+    prisma.material.groupBy({ by: ['category'], _count: true, where: { category: { not: '' } } }),
+  ]);
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   return (
     <div className="space-y-4">
@@ -29,14 +37,13 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
         <Link href="/materials/new"><Button><Plus className="w-4 h-4 mr-2" />新增物料</Button></Link>
       </div>
 
-      {/* Search + Filter */}
       <div className="flex gap-3 items-center flex-wrap">
         <form className="flex gap-2" action="/materials">
+          {category && <input type="hidden" name="category" value={category} />}
           <input name="q" defaultValue={q} placeholder="搜索编码/名称/规格..." className="border rounded-md px-3 py-1.5 text-sm w-64" />
           <Button type="submit" size="sm" variant="outline">搜索</Button>
         </form>
         <div className="flex gap-1.5 flex-wrap">
-          <Link href="/materials"><Badge className={!category ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 cursor-pointer'}>全部 ({items.length})</Badge></Link>
           {categories.map(function(c) {
             return (
               <Link key={c.category} href={'/materials?category=' + c.category}>
@@ -70,6 +77,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
           );
         })}</TableBody></Table>
       </CardContent></Card>
+      <Pagination currentPage={currentPage} totalPages={totalPages} basePath="/materials" searchParams={{ ...(q ? { q } : {}), ...(category ? { category } : {}) }} />
     </div>
   );
 }
