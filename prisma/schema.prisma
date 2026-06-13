@@ -162,6 +162,8 @@ model FinishedGoodsBatch {
   oqc         OQCOrder?
 }
 
+// [NOTE #15] InspectionResult belongs to either IQCOrder or OQCOrder (mutually exclusive).
+// Application code ensures only one of iqcId/oqcId is set per row.
 model InspectionResult {
   id          String  @id @default(cuid())
   measuredVal String  @default("")
