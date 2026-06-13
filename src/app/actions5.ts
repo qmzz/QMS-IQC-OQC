@@ -1,10 +1,23 @@
-'use server';
+﻿'use server';
 
 import { logAudit } from '@/lib/audit';
 import { prisma } from '@/lib/db';
 import { nextDocumentNo } from '@/lib/numbering';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+
+// [FIX #9] Valid CAPA status transitions
+const VALID_CAPA_TRANSITIONS: Record<string, string[]> = {
+  open: ['investigating'],
+  investigating: ['implementing'],
+  implementing: ['verified'],
+  verified: ['closed'],
+  closed: [],
+};
+
+function isValidStatusTransition(from: string, to: string): boolean {
+  return VALID_CAPA_TRANSITIONS[from]?.includes(to) ?? false;
+}
 
 export async function createCAPA(fd: FormData) {
   const title = String(fd.get('title') || '').trim();
@@ -64,6 +77,16 @@ export async function updateCAPA(id: string, fd: FormData) {
 
 export async function updateCAPAStatus(id: string, fd: FormData) {
   const status = String(fd.get('status') || 'open');
+  const capa = await prisma.cAPA.findUnique({ where: { id } });
+  if (!capa) return;
+
+  // [FIX #9] Validate status transition
+  if (!isValidStatusTransition(capa.status, status)) {
+    revalidatePath('/capa/' + id);
+    revalidatePath('/capa');
+    return;
+  }
+
   const data: Record<string, unknown> = { status };
   if (status === 'verified') {
     data.verifiedBy = String(fd.get('verifiedBy') || '质量经理');
@@ -73,14 +96,17 @@ export async function updateCAPAStatus(id: string, fd: FormData) {
   if (status === 'closed') {
     data.closedAt = new Date();
   }
-  const capa = await prisma.cAPA.update({ where: { id }, data });
+  await prisma.cAPA.update({ where: { id }, data });
   await logAudit({ action: 'update', entityType: 'CAPA', entityId: id, entityName: capa.capaNo, detail: `status=${status}` });
   revalidatePath('/capa/' + id);
   revalidatePath('/capa');
 }
 
 export async function deleteCAPA(id: string) {
+  // [FIX #16] Only allow deleting closed CAPAs
   const capa = await prisma.cAPA.findUnique({ where: { id } });
+  if (!capa) return;
+  if (capa.status !== 'closed') return;
   await prisma.cAPA.delete({ where: { id } });
   await logAudit({ action: 'delete', entityType: 'CAPA', entityId: id, entityName: capa?.capaNo || id });
   revalidatePath('/capa');

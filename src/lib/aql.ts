@@ -1,4 +1,4 @@
-// AQL Sampling Plan based on GB/T 2828.1
+﻿// AQL Sampling Plan based on GB/T 2828.1
 // Supports inspection levels I, II, III
 
 export interface AQLResult {
@@ -9,7 +9,6 @@ export interface AQLResult {
 }
 
 // GB/T 2828.1 Table I: Sample size code letters
-// Maps batch size ranges to code letters for each inspection level
 const CODE_LETTER_TABLE: { min: number; max: number; levelI: string; levelII: string; levelIII: string }[] = [
   { min: 2, max: 8, levelI: 'A', levelII: 'A', levelIII: 'B' },
   { min: 9, max: 15, levelI: 'A', levelII: 'B', levelIII: 'C' },
@@ -28,15 +27,12 @@ const CODE_LETTER_TABLE: { min: number; max: number; levelI: string; levelII: st
   { min: 500001, max: 9999999, levelI: 'N', levelII: 'Q', levelIII: 'R' },
 ];
 
-// Code letter to sample size mapping (GB/T 2828.1 Table II)
 const SAMPLE_SIZE_MAP: Record<string, number> = {
   'A': 2, 'B': 3, 'C': 5, 'D': 8, 'E': 13, 'F': 20, 'G': 32,
   'H': 50, 'J': 80, 'K': 125, 'L': 200, 'M': 315, 'N': 500,
   'P': 800, 'Q': 1250, 'R': 2000, 'S': 3150,
 };
 
-// AQL table: code letter (sample size) -> AQL value -> { accept, reject }
-// Data from GB/T 2828.1 Table II-A (normal inspection)
 const AQL_TABLE: Record<string, Record<string, { ac: number; re: number }>> = {
   '2':    { '0.065': { ac: 0, re: 1 }, '0.10': { ac: 0, re: 1 }, '0.15': { ac: 0, re: 1 }, '0.25': { ac: 0, re: 1 }, '0.40': { ac: 0, re: 1 }, '0.65': { ac: 0, re: 1 }, '1.0': { ac: 0, re: 1 }, '1.5': { ac: 0, re: 1 }, '2.5': { ac: 0, re: 1 }, '4.0': { ac: 0, re: 1 }, '6.5': { ac: 0, re: 1 } },
   '3':    { '0.065': { ac: 0, re: 1 }, '0.10': { ac: 0, re: 1 }, '0.15': { ac: 0, re: 1 }, '0.25': { ac: 0, re: 1 }, '0.40': { ac: 0, re: 1 }, '0.65': { ac: 0, re: 1 }, '1.0': { ac: 0, re: 1 }, '1.5': { ac: 0, re: 1 }, '2.5': { ac: 0, re: 1 }, '4.0': { ac: 0, re: 1 }, '6.5': { ac: 1, re: 2 } },
@@ -56,33 +52,35 @@ const AQL_TABLE: Record<string, Record<string, { ac: number; re: number }>> = {
   '2000': { '0.065': { ac: 5, re: 6 }, '0.10': { ac: 7, re: 8 }, '0.15': { ac: 10, re: 11 }, '0.25': { ac: 14, re: 15 }, '0.40': { ac: 21, re: 22 }, '0.65': { ac: 21, re: 22 }, '1.0': { ac: 21, re: 22 }, '1.5': { ac: 21, re: 22 }, '2.5': { ac: 21, re: 22 }, '4.0': { ac: 21, re: 22 }, '6.5': { ac: 21, re: 22 } },
 };
 
-/**
- * Calculate AQL sampling plan based on GB/T 2828.1
- * @param batchSize - Total batch size (N)
- * @param aqlValue - AQL value (e.g. 0.065, 0.10, ... 6.5)
- * @param level - Inspection level: 'I', 'II', or 'III' (default: 'II')
- * @returns AQLResult with codeLetter, sampleSize, acceptNum, rejectNum
- */
+// [FIX #1] Normalize AQL key to match table format (e.g. "0.1" -> "0.10", "1" -> "1.0")
+function normalizeAqlKey(aqlValue: number): string {
+  // Known AQL keys in the table
+  const validKeys = ['0.065', '0.10', '0.15', '0.25', '0.40', '0.65', '1.0', '1.5', '2.5', '4.0', '6.5'];
+  const raw = String(aqlValue);
+  // Try exact match first
+  if (validKeys.includes(raw)) return raw;
+  // Try matching by numeric equality
+  for (const key of validKeys) {
+    if (Number(key) === aqlValue) return key;
+  }
+  return raw;
+}
+
 export function calculateAQL(batchSize: number, aqlValue: number, level?: string): AQLResult | null {
-  var aqlKey = String(aqlValue);
-  if (aqlKey.indexOf('.') === -1) aqlKey = aqlKey + '.0';
+  const aqlKey = normalizeAqlKey(aqlValue);
   const lvl = level || 'II';
 
-  // Find batch range
   const range = CODE_LETTER_TABLE.find(function(r) { return batchSize >= r.min && batchSize <= r.max; });
   if (!range) return null;
 
-  // Get code letter for the inspection level
   let codeLetter: string;
   if (lvl === 'I') codeLetter = range.levelI;
   else if (lvl === 'III') codeLetter = range.levelIII;
   else codeLetter = range.levelII;
 
-  // Get sample size from code letter
   const sampleSize = SAMPLE_SIZE_MAP[codeLetter];
   if (!sampleSize) return null;
 
-  // Look up Ac/Re from AQL table
   const row = AQL_TABLE[String(sampleSize)];
   if (!row || !row[aqlKey]) return null;
 

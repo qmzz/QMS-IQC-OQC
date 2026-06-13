@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -41,26 +41,32 @@ export async function createIQCOrder(fd: FormData) {
   }
   const aql = calculateAQL(quantity, aqlValue, inspectLevel);
   const orderNo = await nextDocumentNo('IQCOrder', 'IQC');
-  const order = await prisma.iQCOrder.create({
-    data: {
-      orderNo, purchaseNo, batchNo, quantity,
-      sampleSize: aql?.sampleSize || 0,
-      aqlValue,
-      inspectLevel,
-      acceptNum: aql?.acceptNum || 0,
-      rejectNum: aql?.rejectNum || 0,
-      materialId, supplierId, templateId, receiptId,
+
+  // [FIX #5] Wrap create + results + receipt update in transaction
+  const order = await prisma.$transaction(async (tx) => {
+    const created = await tx.iQCOrder.create({
+      data: {
+        orderNo, purchaseNo, batchNo, quantity,
+        sampleSize: aql?.sampleSize || 0,
+        aqlValue,
+        inspectLevel,
+        acceptNum: aql?.acceptNum || 0,
+        rejectNum: aql?.rejectNum || 0,
+        materialId, supplierId, templateId, receiptId,
+      }
+    });
+    if (templateId) {
+      const items = await tx.inspectionItem.findMany({ where: { templateId }, orderBy: { sortOrder: 'asc' } });
+      for (const item of items) {
+        await tx.inspectionResult.create({ data: { itemId: item.id, iqcId: created.id } });
+      }
     }
+    if (receiptId) {
+      await tx.incomingReceipt.update({ where: { id: receiptId }, data: { status: 'inspected' } });
+    }
+    return created;
   });
-  if (templateId) {
-    const items = await prisma.inspectionItem.findMany({ where: { templateId }, orderBy: { sortOrder: 'asc' } });
-    for (const item of items) {
-      await prisma.inspectionResult.create({ data: { itemId: item.id, iqcId: order.id } });
-    }
-  }
-  if (receiptId) {
-    await prisma.incomingReceipt.update({ where: { id: receiptId }, data: { status: 'inspected' } });
-  }
+
   await logAudit({
     action: 'create',
     entityType: 'IQCOrder',
@@ -74,7 +80,13 @@ export async function createIQCOrder(fd: FormData) {
 
 export async function startInspection(id: string, fd: FormData) {
   const inspector = String(fd.get('inspector') || 'IQC检验员');
-  const order = await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
+  // [FIX #3] Only allow starting from pending status
+  const order = await prisma.iQCOrder.findUnique({ where: { id } });
+  if (!order || order.status !== 'pending') {
+    revalidatePath('/iqc/' + id);
+    return;
+  }
+  await prisma.iQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
   await logAudit({ action: 'start', entityType: 'IQCOrder', entityId: id, entityName: order.orderNo, operator: inspector, detail: '开始 IQC 检验' });
   revalidatePath('/iqc/' + id);
 }
@@ -92,9 +104,23 @@ export async function saveResult(resultId: string, iqcId: string, fd: FormData) 
 }
 
 export async function completeIQC(id: string) {
-  const order = await prisma.iQCOrder.findUnique({ where: { id }, include: { results: true } });
+  const order = await prisma.iQCOrder.findUnique({ where: { id }, include: { results: true, defects: true } });
   if (!order) return;
-  const defectCount = order.results.filter(function(r) { return !r.isPass; }).length;
+  // [FIX #3] Only allow completing from inspecting status
+  if (order.status !== 'inspecting') return;
+
+  // [FIX #6] Verify all inspection results have been explicitly judged (not default)
+  const incomplete = order.results.filter(function(r) {
+    return r.measuredVal === '' && r.remark === '' && r.isPass === true;
+  });
+  if (incomplete.length > 0) {
+    redirect('/iqc/' + id + '?error=' + encodeURIComponent('还有 ' + incomplete.length + ' 个检验项未填写结果，请逐项填写后再完成'));
+  }
+
+  // [FIX #12] Combine InspectionResult defects + DefectRecord for accurate count
+  const resultDefects = order.results.filter(function(r) { return !r.isPass; }).length;
+  const defectRecords = order.defects.reduce(function(sum, d) { return sum + d.quantity; }, 0);
+  const defectCount = Math.max(resultDefects, defectRecords);
   const passed = defectCount <= order.acceptNum;
   await prisma.iQCOrder.update({
     where: { id },
@@ -131,6 +157,13 @@ export async function addDefect(iqcId: string, fd: FormData) {
 }
 
 export async function updateDisposition(id: string, iqcId: string, fd: FormData) {
+  // [FIX #10] Prevent overwriting already-approved disposition
+  const existing = await prisma.defectRecord.findUnique({ where: { id } });
+  if (!existing || existing.dispositionStatus === 'approved') {
+    revalidatePath('/iqc/' + iqcId);
+    revalidatePath('/defects');
+    return;
+  }
   const defect = await prisma.defectRecord.update({
     where: { id },
     data: {

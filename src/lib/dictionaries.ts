@@ -1,4 +1,4 @@
-import {
+﻿import {
   AQL_VALUES,
   DEFECT_TYPES,
   INSPECTION_LEVELS,

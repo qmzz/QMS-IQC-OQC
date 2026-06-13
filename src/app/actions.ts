@@ -49,12 +49,23 @@ export async function updateMaterial(id: string, fd: FormData) {
     }
   });
   revalidatePath("/materials");
-  await logAudit({ action: 'create', entityType: 'Material', entityId: code, entityName: name });
+  // [FIX #7] Was incorrectly 'create', should be 'update'
+  await logAudit({ action: 'update', entityType: 'Material', entityId: code, entityName: name });
   redirect("/materials");
 }
 
 export async function deleteMaterial(id: string) {
   const mat = await prisma.material.findUnique({ where: { id } });
+  // [FIX #11] Precheck related records before delete
+  const [iqcCount, oqcCount, receiptCount, batchCount] = await Promise.all([
+    prisma.iQCOrder.count({ where: { materialId: id } }),
+    prisma.oQCOrder.count({ where: { materialId: id } }),
+    prisma.incomingReceipt.count({ where: { materialId: id } }),
+    prisma.finishedGoodsBatch.count({ where: { materialId: id } }),
+  ]);
+  if (iqcCount + oqcCount + receiptCount + batchCount > 0) {
+    redirect("/materials?error=" + encodeURIComponent("该物料已被 " + (iqcCount + oqcCount + receiptCount + batchCount) + " 条业务记录引用，无法删除"));
+  }
   await prisma.material.delete({ where: { id } });
   await logAudit({ action: 'delete', entityType: 'Material', entityId: id, entityName: mat?.name || '' });
   revalidatePath("/materials");
@@ -80,6 +91,7 @@ export async function createSupplier(fd: FormData) {
     }
   });
   revalidatePath("/suppliers");
+  await logAudit({ action: 'create', entityType: 'Supplier', entityId: code, entityName: name });
   redirect("/suppliers");
 }
 
@@ -104,10 +116,22 @@ export async function updateSupplier(id: string, fd: FormData) {
     }
   });
   revalidatePath("/suppliers");
+  await logAudit({ action: 'update', entityType: 'Supplier', entityId: code, entityName: name });
   redirect("/suppliers");
 }
 
 export async function deleteSupplier(id: string) {
+  const sup = await prisma.supplier.findUnique({ where: { id } });
+  // [FIX #8] Add missing audit log
+  // [FIX #11] Precheck related records before delete
+  const [iqcCount, receiptCount] = await Promise.all([
+    prisma.iQCOrder.count({ where: { supplierId: id } }),
+    prisma.incomingReceipt.count({ where: { supplierId: id } }),
+  ]);
+  if (iqcCount + receiptCount > 0) {
+    redirect("/suppliers?error=" + encodeURIComponent("该供应商已被 " + (iqcCount + receiptCount) + " 条业务记录引用，无法删除"));
+  }
   await prisma.supplier.delete({ where: { id } });
+  await logAudit({ action: 'delete', entityType: 'Supplier', entityId: id, entityName: sup?.name || '' });
   revalidatePath("/suppliers");
 }

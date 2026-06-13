@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -43,26 +43,32 @@ export async function createOQCOrder(fd: FormData) {
   }
   const aql = calculateAQL(quantity, aqlValue, inspectLevel);
   const orderNo = await nextDocumentNo('OQCOrder', 'OQC');
-  const order = await prisma.oQCOrder.create({
-    data: {
-      orderNo, salesNo, workOrderNo, productName, productSpec, quantity,
-      sampleSize: aql?.sampleSize || 0,
-      aqlValue,
-      inspectLevel,
-      acceptNum: aql?.acceptNum || 0,
-      rejectNum: aql?.rejectNum || 0,
-      materialId, templateId, finishedBatchId,
+
+  // [FIX #5] Wrap create + results + batch update in transaction
+  const order = await prisma.$transaction(async (tx) => {
+    const created = await tx.oQCOrder.create({
+      data: {
+        orderNo, salesNo, workOrderNo, productName, productSpec, quantity,
+        sampleSize: aql?.sampleSize || 0,
+        aqlValue,
+        inspectLevel,
+        acceptNum: aql?.acceptNum || 0,
+        rejectNum: aql?.rejectNum || 0,
+        materialId, templateId, finishedBatchId,
+      }
+    });
+    if (templateId) {
+      const items = await tx.inspectionItem.findMany({ where: { templateId }, orderBy: { sortOrder: 'asc' } });
+      for (const item of items) {
+        await tx.inspectionResult.create({ data: { itemId: item.id, oqcId: created.id } });
+      }
     }
+    if (finishedBatchId) {
+      await tx.finishedGoodsBatch.update({ where: { id: finishedBatchId }, data: { status: 'inspected' } });
+    }
+    return created;
   });
-  if (templateId) {
-    const items = await prisma.inspectionItem.findMany({ where: { templateId }, orderBy: { sortOrder: 'asc' } });
-    for (const item of items) {
-      await prisma.inspectionResult.create({ data: { itemId: item.id, oqcId: order.id } });
-    }
-  }
-  if (finishedBatchId) {
-    await prisma.finishedGoodsBatch.update({ where: { id: finishedBatchId }, data: { status: 'inspected' } });
-  }
+
   await logAudit({
     action: 'create',
     entityType: 'OQCOrder',
@@ -76,7 +82,13 @@ export async function createOQCOrder(fd: FormData) {
 
 export async function startOQCInspection(id: string, fd: FormData) {
   const inspector = String(fd.get('inspector') || 'OQC检验员');
-  const order = await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
+  // [FIX #3] Only allow starting from pending status
+  const order = await prisma.oQCOrder.findUnique({ where: { id } });
+  if (!order || order.status !== 'pending') {
+    revalidatePath('/oqc/' + id);
+    return;
+  }
+  await prisma.oQCOrder.update({ where: { id }, data: { status: 'inspecting', inspector } });
   await logAudit({ action: 'start', entityType: 'OQCOrder', entityId: id, entityName: order.orderNo, operator: inspector, detail: '开始 OQC 检验' });
   revalidatePath('/oqc/' + id);
 }
@@ -94,15 +106,29 @@ export async function saveOQCResult(resultId: string, oqcId: string, fd: FormDat
 }
 
 export async function completeOQC(id: string) {
-  const order = await prisma.oQCOrder.findUnique({ where: { id }, include: { results: true } });
+  const order = await prisma.oQCOrder.findUnique({ where: { id }, include: { results: true, defects: true } });
   if (!order) return;
-  const defectCount = order.results.filter(function(r) { return !r.isPass; }).length;
+  // [FIX #3] Only allow completing from inspecting status
+  if (order.status !== 'inspecting') return;
+
+  // [FIX #6] Verify all inspection results have been explicitly judged
+  const incomplete = order.results.filter(function(r) {
+    return r.measuredVal === '' && r.remark === '' && r.isPass === true;
+  });
+  if (incomplete.length > 0) {
+    redirect('/oqc/' + id + '?error=' + encodeURIComponent('还有 ' + incomplete.length + ' 个检验项未填写结果，请逐项填写后再完成'));
+  }
+
+  // [FIX #12] Combine InspectionResult defects + DefectRecord for accurate count
+  const resultDefects = order.results.filter(function(r) { return !r.isPass; }).length;
+  const defectRecords = order.defects.reduce(function(sum, d) { return sum + d.quantity; }, 0);
+  const defectCount = Math.max(resultDefects, defectRecords);
   const passed = defectCount <= order.acceptNum;
   await prisma.oQCOrder.update({
     where: { id },
     data: {
       status: passed ? 'passed' : 'failed',
-      conclusion: passed ? '合格放行' : '不合格拦截',
+      conclusion: passed ? '合格放行' : '不合格拒收',
       defectCount,
       inspectDate: new Date(),
     }
@@ -118,16 +144,22 @@ export async function completeOQC(id: string) {
   revalidatePath('/oqc');
 }
 
+// [FIX #4] releaseOQC: only allow from 'passed' status
 export async function releaseOQC(id: string) {
-  const order = await prisma.oQCOrder.update({ where: { id }, data: { status: 'released', conclusion: '已放行' } });
+  const order = await prisma.oQCOrder.findUnique({ where: { id } });
+  if (!order || order.status !== 'passed') return;
+  await prisma.oQCOrder.update({ where: { id }, data: { status: 'released', conclusion: '已放行' } });
   await logAudit({ action: 'release', entityType: 'OQCOrder', entityId: id, entityName: order.orderNo, detail: '出货放行' });
   revalidatePath('/oqc/' + id);
   revalidatePath('/oqc');
 }
 
+// [FIX #4] blockOQC: only allow from 'failed' status
 export async function blockOQC(id: string, fd: FormData) {
+  const order = await prisma.oQCOrder.findUnique({ where: { id } });
+  if (!order || order.status !== 'failed') return;
   const reason = String(fd.get('reason') || '');
-  const order = await prisma.oQCOrder.update({
+  await prisma.oQCOrder.update({
     where: { id },
     data: { status: 'blocked', conclusion: '已拦截 - ' + reason, remark: reason }
   });
@@ -150,6 +182,13 @@ export async function addOQCDefect(oqcId: string, fd: FormData) {
 }
 
 export async function updateOQCDisposition(defectId: string, oqcId: string, fd: FormData) {
+  // [FIX #10] Prevent overwriting already-approved disposition
+  const existing = await prisma.defectRecord.findUnique({ where: { id: defectId } });
+  if (!existing || existing.dispositionStatus === 'approved') {
+    revalidatePath('/oqc/' + oqcId);
+    revalidatePath('/defects');
+    return;
+  }
   const defect = await prisma.defectRecord.update({
     where: { id: defectId },
     data: {

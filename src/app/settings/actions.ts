@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 import { DICTIONARY_TYPES, type DictionaryType } from '@/lib/dictionaries';
 import { prisma } from '@/lib/db';
