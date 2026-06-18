@@ -20,9 +20,10 @@ export function calculateSupplierScore(factors: ScoringFactors): number {
   const passRate = (passedOrders / totalOrders) * 100;
   const passScore = passRate * 0.6;
   
-  // Volume bonus (20% weight) - more orders = more reliable data
+  // Volume bonus (20% weight) - more orders and quantity mean more reliable data.
   const volumeMultiplier = Math.min(1, totalOrders / 20); // Max out at 20 orders
-  const volumeScore = volumeMultiplier * 20;
+  const quantityMultiplier = Math.min(1, totalQuantity / 1000);
+  const volumeScore = (volumeMultiplier * 0.8 + quantityMultiplier * 0.2) * 20;
   
   // Severity penalty (20% weight)
   const severityPenalty = (criticalDefects * 5 + majorDefects * 2 + minorDefects * 0.5);

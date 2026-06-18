@@ -12,7 +12,24 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "node_modules/**",
+    "electron/**",
+    "scripts/**",
+    "dev-server.cjs",
+    "prisma/add-*.mts",
+    "server.js",
+    "start.js",
+    "test_here.ts",
+    "src/components/employee-desk-tool.tsx",
   ]),
+  {
+    rules: {
+      "@typescript-eslint/no-explicit-any": "warn",
+    },
+  },
 ]);
 
 export default eslintConfig;

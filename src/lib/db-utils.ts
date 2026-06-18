@@ -19,7 +19,8 @@ export async function withRetry<T>(
       return await fn();
     } catch (err) {
       lastError = err as Error;
-      if ((err as any).code === 'P2034') {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined;
+      if (code === 'P2034') {
         // Transaction conflict - retry
         await new Promise(r => setTimeout(r, Math.random() * 100 * (i + 1)));
         continue;

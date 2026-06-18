@@ -184,6 +184,15 @@ export default async function Dashboard() {
                 <Badge className="bg-teal-600 text-white">{pendingOQC}</Badge>
               </Link>
             )}
+            {inspectingOQC > 0 && (
+              <Link href="/oqc?status=inspecting" className="flex items-center justify-between rounded-lg bg-sky-50 p-3 transition-colors hover:bg-sky-100">
+                <div>
+                  <div className="text-sm font-medium">OQC 检验中</div>
+                  <div className="text-xs text-gray-500">出货检验进行中</div>
+                </div>
+                <Badge className="bg-sky-600 text-white">{inspectingOQC}</Badge>
+              </Link>
+            )}
             {pendingDefects > 0 && (
               <Link href="/defects" className="flex items-center justify-between rounded-lg bg-red-50 p-3 transition-colors hover:bg-red-100">
                 <div>
@@ -202,7 +211,7 @@ export default async function Dashboard() {
                 <Badge className="bg-orange-600 text-white">{overdueCAPA}</Badge>
               </Link>
             )}
-            {pendingReceipts === 0 && pendingFinishedBatches === 0 && pendingIQC === 0 && inspectingIQC === 0 && pendingOQC === 0 && pendingDefects === 0 && overdueCAPA === 0 && (
+            {pendingReceipts === 0 && pendingFinishedBatches === 0 && pendingIQC === 0 && inspectingIQC === 0 && pendingOQC === 0 && inspectingOQC === 0 && pendingDefects === 0 && overdueCAPA === 0 && (
               <div className="py-8 text-center text-sm text-gray-400">当前没有待办事项</div>
             )}
           </CardContent>

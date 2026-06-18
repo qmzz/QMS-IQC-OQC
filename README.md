@@ -1,42 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# QMS-IQC-OQC
 
-## Getting Started
+动力电池企业来料检验（IQC）和出货检验（OQC）质量管理系统。  
+这是一个用于练习 vibe coding、理解质量检验核心业务逻辑的开源示例项目。
 
-First, run the development server:
+## 功能
+
+- 物料主数据管理
+- 供应商管理与评分
+- 检验模板与检验项配置
+- AQL 抽样方案自动计算（GB/T 2828.1）
+- IQC 来料检验流程
+- OQC 出货检验流程
+- 不合格品处置与 CAPA
+- 数据字典维护
+- 审计日志
+- 质量报表与趋势图
+- 登录认证与基础角色
+- 单元测试与 E2E 测试配置
+
+## 技术栈
+
+- Next.js 16 App Router
+- TypeScript
+- SQLite + Prisma ORM
+- Tailwind CSS v4
+- shadcn/ui 风格组件
+- NextAuth.js
+- Jest
+- Playwright
+
+## 快速开始
 
 ```bash
+npm install
+cp .env.example .env
+npx prisma db push
+npx prisma db seed
 npm run dev
 ```
 
-On Windows PowerShell, use this command if script execution policy blocks `npm.ps1`:
+默认访问地址：
+
+```text
+http://localhost:3000
+```
+
+Windows PowerShell 如果拦截 `npm.ps1`，可以使用：
 
 ```powershell
 npm.cmd run dev
 ```
 
-The dev wrapper starts on `PORT` or `3000`, then automatically tries the next 10 ports when the preferred port is occupied. It uses webpack by default because Turbopack can hang during first-page compilation on this Windows workspace. Open the URL printed in the terminal, or check `.dev-server-url` for the latest address.
+## 默认账号
 
-To opt back into Turbopack:
+Seed 脚本会创建以下演示账号：
 
-```powershell
-$env:NEXT_DEV_BUNDLER="turbopack"; npm.cmd run dev
+| 邮箱 | 密码 | 角色 |
+| --- | --- | --- |
+| admin@qms.com | admin123 | admin |
+| iqc@qms.com | iqc123 | iqc_inspector |
+| oqc@qms.com | oqc123 | oqc_inspector |
+| viewer@qms.com | viewer123 | viewer |
+
+这些账号仅用于本地演示。公开部署前请修改密码并替换 `NEXTAUTH_SECRET`。
+
+## 常用命令
+
+```bash
+npm run dev       # 启动开发服务器
+npm run build     # 生产构建
+npm run lint      # ESLint
+npx jest          # 单元测试
+npx playwright test # E2E 测试
+npx prisma db seed # 写入演示数据
 ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 环境变量
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+参考 `.env.example`：
 
-## Learn More
+```env
+DATABASE_URL=file:./dev.db
+NEXTAUTH_SECRET=dev-secret-change-in-production
+NEXTAUTH_URL=http://localhost:3000
+NODE_ENV=development
+```
 
-To learn more about Next.js, take a look at the following resources:
+## 项目结构
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```text
+src/app          Next.js 页面与 Server Actions
+src/components   UI 与业务组件
+src/lib          业务工具、AQL、认证、校验、日志
+prisma           数据模型与 seed
+e2e              Playwright 测试
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 说明
 
-## Deploy on Vercel
+本项目不是生产级 MES/QMS 系统，而是一个质量管理业务练习项目。  
+AQL 表、检验流程、处置流程和报表逻辑用于学习与演示，实际生产使用前需要结合企业标准、权限体系、审计要求和数据库部署方案进一步加固。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## License
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT

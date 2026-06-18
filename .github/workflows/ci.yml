@@ -14,12 +14,18 @@ jobs:
         node-version: [18.x, 20.x]
     steps:
       - uses: actions/checkout@v4
-      - name: Use Node.js
+      - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      - run: npx prisma db push
+        env:
+          DATABASE_URL: file:./dev.db
+      - run: npx prisma db seed
+        env:
+          DATABASE_URL: file:./dev.db
       - run: npm run lint
       - run: npx jest
       - run: npm run build
@@ -38,6 +44,12 @@ jobs:
           node-version: 20.x
           cache: npm
       - run: npm ci
+      - run: npx prisma db push
+        env:
+          DATABASE_URL: file:./dev.db
+      - run: npx prisma db seed
+        env:
+          DATABASE_URL: file:./dev.db
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:

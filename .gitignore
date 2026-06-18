@@ -1,26 +1,61 @@
+# dependencies
 node_modules/
+
+# build output
 .next/
-prisma/dev.db
-prisma/dev.db-shm
-prisma/dev.db-wal
-dev.db
-dev.log
-dev.err.log
-dev-webpack.log
-dev-webpack.err.log
-server.log
-.dev-server-url
+out/
+dist/
 *.tsbuildinfo
-.env.local
-.DS_Store
+next-env.d.ts
+
+# environment files
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# database files
+*.db
+*.db-shm
+*.db-wal
+prisma/*.db
+prisma/*.db-shm
+prisma/*.db-wal
+backups/
+
+# logs and local runtime state
+*.log
 npm-debug.log*
-scripts/
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.dev-server-url
+
+# test artifacts
+coverage/
+playwright-report/
+test-results/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# local scratch files
 test_here.ts
+_*.py
+AGENTS.md
+CLAUDE.md
+
+# historical local-only helpers
+scripts/*.js
+scripts/*.mjs
+scripts/*.txt
+!scripts/backup.js
 server.js
 start.js
 start-dev.bat
 start-server.bat
 electron/
 src/components/employee-desk-tool.tsx
-
-next-env.d.ts
